@@ -25,6 +25,7 @@ public partial class App : Application
         var mediaService = new MediaService();
         var aiService = new AiService(settingsService);
         var textCaptureService = new TextCaptureService();
+        var updateService = new UpdateService();
 
         _mediaService = mediaService;
 
@@ -32,13 +33,15 @@ public partial class App : Application
             settingsService,
             aiService,
             mediaService,
-            textCaptureService);
+            textCaptureService,
+            updateService);
 
         var window = new MainWindow(viewModel);
         MainWindow = window;
         window.Show();
 
         _ = mediaService.InitializeAsync();
+        _ = viewModel.RunStartupUpdateCheckAsync();
     }
 
     protected override void OnExit(ExitEventArgs e)

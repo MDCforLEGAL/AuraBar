@@ -130,6 +130,69 @@
                             Command="{Binding OpenSettingsCommand}" />
                 </Grid>
 
+                <!-- Update state: notification card shown when a newer GitHub release exists -->
+                <Grid x:Name="UpdateView"
+                      Margin="18,12,18,12"
+                      Opacity="0"
+                      IsHitTestVisible="False">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="7"
+                                 Height="7"
+                                 Fill="{StaticResource AccentBrush}"
+                                 VerticalAlignment="Center" />
+                        <TextBlock Text="SOFTWARE UPDATE"
+                                   Margin="8,0,0,0"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextMuted}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding UpdateVersionText}"
+                                   Margin="8,0,0,0"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource AccentBrush}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="1"
+                               Text="{Binding UpdateBannerTitle}"
+                               Margin="0,6,0,0"
+                               FontSize="13.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimary}"
+                               TextTrimming="CharacterEllipsis" />
+
+                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                        <TextBlock Text="{Binding UpdateBannerMessage}"
+                                   MaxWidth="246"
+                                   MaxHeight="34"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   FontSize="11"
+                                   LineHeight="15"
+                                   Foreground="{StaticResource TextMuted}" />
+
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                            <Button Style="{StaticResource AccentButton}"
+                                    Content="Update now"
+                                    Command="{Binding InstallUpdateCommand}"
+                                    IsEnabled="{Binding IsUpdateBusy, Converter={StaticResource InverseBool}}" />
+                            <Button Style="{StaticResource PillActionButton}"
+                                    Content="Later"
+                                    Margin="8,0,0,0"
+                                    Command="{Binding DismissUpdateCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+
                 <!-- Active state: AI card and settings -->
                 <Grid x:Name="ActiveView" Opacity="0" IsHitTestVisible="False">
 
@@ -289,6 +352,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
@@ -344,6 +408,53 @@
                                 CornerRadius="12"
                                 Padding="12,10">
                             <StackPanel>
+                                <Grid>
+                                    <TextBlock Text="AURABAR VERSION"
+                                               Style="{StaticResource SectionLabel}"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
+                                               Text="{Binding AppVersionText}"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimary}" />
+                                </Grid>
+
+                                <CheckBox Margin="0,2,0,0"
+                                          Style="{StaticResource BarCheckBox}"
+                                          Content="Check for updates on startup"
+                                          IsChecked="{Binding CheckForUpdatesOnStartup}" />
+
+                                <TextBlock Margin="0,6,0,0"
+                                           Text="{Binding UpdateStatus}"
+                                           TextWrapping="Wrap"
+                                           FontSize="11"
+                                           Foreground="{StaticResource TextMuted}" />
+
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Button Style="{StaticResource PillActionButton}"
+                                            Content="Check for updates"
+                                            Command="{Binding CheckForUpdatesCommand}"
+                                            IsEnabled="{Binding IsUpdateBusy, Converter={StaticResource InverseBool}}" />
+                                    <Button Style="{StaticResource AccentButton}"
+                                            Content="Install"
+                                            Margin="8,0,0,0"
+                                            Command="{Binding InstallUpdateCommand}"
+                                            Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVis}}"
+                                            IsEnabled="{Binding IsUpdateBusy, Converter={StaticResource InverseBool}}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="5"
+                                Margin="0,10,0,0"
+                                VerticalAlignment="Top"
+                                Background="{StaticResource FieldBrush}"
+                                BorderBrush="{StaticResource FieldBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="12,10">
+                            <StackPanel>
                                 <TextBlock Text="Any OpenAI-compatible endpoint works. DeepSeek's API host is https://api.deepseek.com and the default model is deepseek-chat."
                                            TextWrapping="Wrap"
                                            FontSize="11.5"
@@ -356,7 +467,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Grid Grid.Row="5" Margin="0,12,0,0">
+                        <Grid Grid.Row="6" Margin="0,12,0,0">
                             <StackPanel Orientation="Horizontal">
                                 <Button Style="{StaticResource AccentButton}"
                                         Content="Save"

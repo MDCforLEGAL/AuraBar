@@ -20,7 +20,9 @@ public partial class MainWindow : Window
     private const double HoverWidth = 430;
     private const double HoverHeight = 58;
     private const double ExpandedWidth = 600;
-    private const double ExpandedHeight = 430;
+    private const double ExpandedHeight = 470;
+    private const double UpdateWidth = 470;
+    private const double UpdateHeight = 120;
 
     private static readonly TimeSpan ResizeDuration = TimeSpan.FromMilliseconds(280);
     private static readonly TimeSpan FadeDuration = TimeSpan.FromMilliseconds(180);
@@ -30,7 +32,8 @@ public partial class MainWindow : Window
         Idle,
         Hover,
         Active,
-        Settings
+        Settings,
+        Update
     }
 
     private readonly MainViewModel _viewModel;
@@ -131,6 +134,7 @@ public partial class MainWindow : Window
             BarState.Hover => (HoverWidth, HoverHeight),
             BarState.Active => (ExpandedWidth, ExpandedHeight),
             BarState.Settings => (ExpandedWidth, ExpandedHeight),
+            BarState.Update => (UpdateWidth, UpdateHeight),
             _ => (IdleWidth, IdleHeight)
         };
 
@@ -138,6 +142,7 @@ public partial class MainWindow : Window
         FadePanel(IdleView, state == BarState.Idle, animate);
         FadePanel(HoverView, state == BarState.Hover, animate);
         FadePanel(ActiveView, state is BarState.Active or BarState.Settings, animate);
+        FadePanel(UpdateView, state == BarState.Update, animate);
     }
 
     private void CollapseToIdle()
@@ -150,6 +155,11 @@ public partial class MainWindow : Window
 
         _viewModel.IsSettingsOpen = false;
         _viewModel.StatusMessage = "Ready";
+
+        if (_viewModel.IsUpdateBannerVisible)
+        {
+            SetState(BarState.Update);
+        }
     }
 
     private void AnimateWindowSize(double width, double height, bool animate)
@@ -241,6 +251,21 @@ public partial class MainWindow : Window
         {
             case nameof(MainViewModel.Response):
                 ResponseScroll.ScrollToEnd();
+                break;
+
+            case nameof(MainViewModel.IsUpdateBannerVisible):
+                if (_viewModel.IsUpdateBannerVisible)
+                {
+                    if (_state is BarState.Idle or BarState.Hover)
+                    {
+                        SetState(BarState.Update);
+                    }
+                }
+                else if (_state == BarState.Update)
+                {
+                    SetState(BarState.Idle);
+                }
+
                 break;
 
             case nameof(MainViewModel.IsSettingsOpen):

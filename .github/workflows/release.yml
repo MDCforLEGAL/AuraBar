@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build and publish AuraBar
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Verify tag matches project version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content -Path AuraBar.csproj
+          $version = $project.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if (-not $version) { throw "AuraBar.csproj does not declare a <Version> property." }
+          $tagVersion = "${{ github.ref_name }}".TrimStart('v', 'V')
+          if ($version.Trim() -ne $tagVersion) {
+            throw "Tag ${{ github.ref_name }} does not match <Version>$version</Version> in AuraBar.csproj."
+          }
+
+      - name: Publish win-x64 executable
+        shell: pwsh
+        run: |
+          dotnet publish AuraBar.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained false `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=None `
+            -p:DebugSymbols=false `
+            -o publish
+
+      - name: Name release asset
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path publish -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { throw "dotnet publish produced no executable." }
+          Copy-Item -Path $exe.FullName -Destination "publish/AuraBar-win-x64.exe" -Force
+          Get-ChildItem -Path publish | Format-Table Name, Length
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: AuraBar ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: publish/AuraBar-win-x64.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

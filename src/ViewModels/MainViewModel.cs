@@ -12,7 +12,7 @@ namespace AuraBar.ViewModels;
 
 /// <summary>
 /// State and commands for the floating bar: media controls, text capture, quick AI actions,
-/// streaming responses and settings.
+/// streaming responses, settings and the GitHub release updater.
 /// </summary>
 public partial class MainViewModel : ObservableObject, IDisposable
 {
@@ -25,8 +25,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly AiService _aiService;
     private readonly MediaService _mediaService;
     private readonly TextCaptureService _textCaptureService;
+    private readonly UpdateService _updateService;
 
     private CancellationTokenSource? _streamCancellation;
+    private CancellationTokenSource? _updateCancellation;
+    private UpdateInfo? _latestUpdate;
+    private bool _initializingSettings = true;
     private bool _disposed;
 
     [ObservableProperty]
@@ -74,21 +78,46 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _model = string.Empty;
 
+    [ObservableProperty]
+    private bool _checkForUpdatesOnStartup = true;
+
+    [ObservableProperty]
+    private bool _isUpdateAvailable;
+
+    [ObservableProperty]
+    private bool _isUpdateBannerVisible;
+
+    [ObservableProperty]
+    private bool _isCheckingForUpdates;
+
+    [ObservableProperty]
+    private bool _isDownloadingUpdate;
+
+    [ObservableProperty]
+    private string _updateVersionText = string.Empty;
+
+    [ObservableProperty]
+    private string _updateStatus = "Not checked yet";
+
     public MainViewModel(
         SettingsService settingsService,
         AiService aiService,
         MediaService mediaService,
-        TextCaptureService textCaptureService)
+        TextCaptureService textCaptureService,
+        UpdateService updateService)
     {
         _settingsService = settingsService;
         _aiService = aiService;
         _mediaService = mediaService;
         _textCaptureService = textCaptureService;
+        _updateService = updateService;
 
         var settings = settingsService.Current;
         ApiKey = settings.ApiKey;
         BaseUrl = settings.BaseUrl;
         Model = settings.Model;
+        CheckForUpdatesOnStartup = settings.CheckForUpdatesOnStartup;
+        _initializingSettings = false;
 
         _mediaService.MediaChanged += OnMediaChanged;
 
@@ -99,6 +128,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     public bool HasApiKey => !string.IsNullOrWhiteSpace(_settingsService.Current.ApiKey);
+
+    public string AppVersionText => "v" + UpdateService.CurrentVersionText;
+
+    public string UpdateBannerTitle => $"New version {UpdateVersionText} is available!";
+
+    public string UpdateBannerMessage =>
+        $"You're on {AppVersionText}. AuraBar downloads the new build, replaces itself and restarts.";
+
+    public bool IsUpdateBusy => IsCheckingForUpdates || IsDownloadingUpdate;
 
     /// <summary>Copies the current selection into <see cref="CapturedText"/> and returns it.</summary>
     public async Task<string> CaptureSelectionAsync()
@@ -310,6 +348,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         ApiKey = _settingsService.Current.ApiKey;
         BaseUrl = _settingsService.Current.BaseUrl;
         Model = _settingsService.Current.Model;
+        CheckForUpdatesOnStartup = _settingsService.Current.CheckForUpdatesOnStartup;
         IsSettingsOpen = true;
         StatusMessage = "Settings";
     }
@@ -328,6 +367,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         settings.ApiKey = ApiKey?.Trim() ?? string.Empty;
         settings.BaseUrl = string.IsNullOrWhiteSpace(BaseUrl) ? AppSettings.DefaultBaseUrl : BaseUrl.Trim();
         settings.Model = string.IsNullOrWhiteSpace(Model) ? AppSettings.DefaultModel : Model.Trim();
+        settings.CheckForUpdatesOnStartup = CheckForUpdatesOnStartup;
 
         try
         {
@@ -343,10 +383,177 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Runs the silent update check started once at application launch.</summary>
+    public async Task RunStartupUpdateCheckAsync()
+    {
+        if (_disposed || !_settingsService.Current.CheckForUpdatesOnStartup)
+        {
+            return;
+        }
+
+        await CheckForUpdatesCoreAsync().ConfigureAwait(true);
+    }
+
+    [RelayCommand]
+    private Task CheckForUpdatesAsync() => CheckForUpdatesCoreAsync();
+
+    private async Task CheckForUpdatesCoreAsync()
+    {
+        if (IsUpdateBusy || _disposed)
+        {
+            return;
+        }
+
+        IsCheckingForUpdates = true;
+        UpdateStatus = "Checking…";
+
+        _updateCancellation?.Dispose();
+        _updateCancellation = new CancellationTokenSource();
+        var token = _updateCancellation.Token;
+
+        try
+        {
+            var result = await _updateService.CheckForUpdatesAsync(token).ConfigureAwait(true);
+            ApplyUpdateResult(result);
+        }
+        catch (OperationCanceledException)
+        {
+            UpdateStatus = "Update check cancelled.";
+        }
+        catch (Exception ex)
+        {
+            UpdateStatus = "Update check failed: " + ex.Message;
+        }
+        finally
+        {
+            IsCheckingForUpdates = false;
+        }
+    }
+
+    private void ApplyUpdateResult(UpdateCheckResult result)
+    {
+        switch (result.Status)
+        {
+            case UpdateCheckStatus.UpdateAvailable when result.Update is not null:
+                _latestUpdate = result.Update;
+                IsUpdateAvailable = true;
+                UpdateVersionText = result.Update.TagName;
+                UpdateStatus = "Update available — Install";
+                IsUpdateBannerVisible = true;
+                StatusMessage = "Update available: " + result.Update.TagName;
+                break;
+
+            case UpdateCheckStatus.UpToDate:
+                _latestUpdate = null;
+                IsUpdateAvailable = false;
+                UpdateStatus = "You're up to date!";
+                break;
+
+            default:
+                UpdateStatus = result.Message;
+                break;
+        }
+    }
+
+    [RelayCommand]
+    private async Task InstallUpdateAsync()
+    {
+        if (IsDownloadingUpdate || _disposed)
+        {
+            return;
+        }
+
+        if (_latestUpdate is null)
+        {
+            await CheckForUpdatesCoreAsync().ConfigureAwait(true);
+        }
+
+        if (_latestUpdate is null)
+        {
+            return;
+        }
+
+        var update = _latestUpdate;
+        IsDownloadingUpdate = true;
+        UpdateStatus = "Downloading update…";
+
+        _updateCancellation?.Dispose();
+        _updateCancellation = new CancellationTokenSource();
+        var token = _updateCancellation.Token;
+
+        try
+        {
+            var progress = new Progress<double>(fraction =>
+                UpdateStatus = "Downloading update… " + fraction.ToString("P0"));
+
+            var path = await _updateService.DownloadUpdateAsync(update, progress, token).ConfigureAwait(true);
+
+            UpdateStatus = "Installing — AuraBar will restart.";
+            _updateService.LaunchInstaller(path);
+
+            await Task.Delay(300).ConfigureAwait(true);
+            Application.Current?.Shutdown();
+        }
+        catch (OperationCanceledException)
+        {
+            UpdateStatus = "Update cancelled.";
+        }
+        catch (Exception ex)
+        {
+            UpdateStatus = "Update failed: " + ex.Message;
+        }
+        finally
+        {
+            IsDownloadingUpdate = false;
+        }
+    }
+
+    [RelayCommand]
+    private void DismissUpdate()
+    {
+        IsUpdateBannerVisible = false;
+        UpdateStatus = "Update postponed";
+        StatusMessage = "Ready";
+    }
+
     [RelayCommand]
     private void Exit()
     {
         Application.Current?.Shutdown();
+    }
+
+    partial void OnUpdateVersionTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(UpdateBannerTitle));
+    }
+
+    partial void OnIsCheckingForUpdatesChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsUpdateBusy));
+    }
+
+    partial void OnIsDownloadingUpdateChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsUpdateBusy));
+    }
+
+    partial void OnCheckForUpdatesOnStartupChanged(bool value)
+    {
+        if (_initializingSettings)
+        {
+            return;
+        }
+
+        _settingsService.Current.CheckForUpdatesOnStartup = value;
+
+        try
+        {
+            _settingsService.Save();
+        }
+        catch (Exception ex)
+        {
+            UpdateStatus = "Could not save settings: " + ex.Message;
+        }
     }
 
     public void Dispose()
@@ -361,6 +568,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _streamCancellation?.Cancel();
         _streamCancellation?.Dispose();
         _streamCancellation = null;
+
+        _updateCancellation?.Cancel();
+        _updateCancellation?.Dispose();
+        _updateCancellation = null;
 
         _mediaService.MediaChanged -= OnMediaChanged;
     }

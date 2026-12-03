@@ -82,7 +82,7 @@ The app starts minimized to a pill at the top-centre of your primary display:
 Publish a self-contained single-file executable (no runtime install required):
 
 ```bash
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
 ```
 
 To start AuraBar with Windows, press `Win + R`, run `shell:startup`, and drop a shortcut to `AuraBar.exe` there.
@@ -95,7 +95,8 @@ Settings are persisted as JSON and reloaded on start:
 {
   "ApiKey": "sk-...",
   "BaseUrl": "https://deepseek.com",
-  "Model": "deepseek-chat"
+  "Model": "deepseek-chat",
+  "CheckForUpdatesOnStartup": true
 }
 ```
 
@@ -104,6 +105,25 @@ Settings are persisted as JSON and reloaded on start:
 - **Base URL** — `https://…`, `https://…/v1` and full `…/v1/chat/completions` forms are all accepted;
   AuraBar normalises the endpoint for you.
 - **Model** — any model name the endpoint accepts.
+- **CheckForUpdatesOnStartup** — run a silent GitHub release check at launch and show an update card
+  when a newer build exists. Toggle it in **Settings**; it is enabled by default.
+
+## Releases & auto-update
+
+Releases are built and published by GitHub Actions. Bump `<Version>` in `AuraBar.csproj`, commit it,
+then push a matching tag:
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+[`.github/workflows/release.yml`](.github/workflows/release.yml) builds `AuraBar-win-x64.exe` on
+`windows-latest`, fails if the tag does not match the project version, and attaches the binary to an
+auto-generated GitHub Release. AuraBar reads `<Version>` at runtime, compares it with the latest
+release tag, and offers a one-click update that downloads to `%TEMP%`, swaps the executable through a
+detached PowerShell helper and restarts the app. Checks never block startup and network, rate-limit
+and offline failures are reported in **Settings → Check for updates** instead of crashing.
 
 ## Architecture
 

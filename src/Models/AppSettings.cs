@@ -17,10 +17,14 @@ public sealed class AppSettings
     /// <summary>Chat model name, e.g. deepseek-chat or gpt-4o-mini.</summary>
     public string Model { get; set; } = DefaultModel;
 
+    /// <summary>Whether AuraBar silently checks GitHub Releases for a newer build on startup.</summary>
+    public bool CheckForUpdatesOnStartup { get; set; } = true;
+
     public AppSettings Clone() => new()
     {
         ApiKey = ApiKey,
         BaseUrl = BaseUrl,
-        Model = Model
+        Model = Model,
+        CheckForUpdatesOnStartup = CheckForUpdatesOnStartup
     };
 }
