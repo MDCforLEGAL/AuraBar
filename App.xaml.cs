@@ -14,6 +14,7 @@ namespace AuraBar;
 public partial class App : Application
 {
     private MediaService? _mediaService;
+    private ClipboardService? _clipboardService;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -23,17 +24,20 @@ public partial class App : Application
 
         var settingsService = new SettingsService();
         var mediaService = new MediaService();
-        var aiService = new AiService(settingsService);
+        var aiService = new AiService();
         var textCaptureService = new TextCaptureService();
+        var clipboardService = new ClipboardService();
         var updateService = new UpdateService();
 
         _mediaService = mediaService;
+        _clipboardService = clipboardService;
 
         var viewModel = new MainViewModel(
             settingsService,
             aiService,
             mediaService,
             textCaptureService,
+            clipboardService,
             updateService);
 
         var window = new MainWindow(viewModel);
@@ -46,6 +50,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _clipboardService?.Dispose();
         _mediaService?.Dispose();
         base.OnExit(e);
     }

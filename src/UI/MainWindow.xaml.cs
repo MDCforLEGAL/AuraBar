@@ -1,8 +1,10 @@
 using System;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using AuraBar.Core;
 using AuraBar.ViewModels;
@@ -10,29 +12,27 @@ using AuraBar.ViewModels;
 namespace AuraBar.UI;
 
 /// <summary>
-/// Borderless topmost pill positioned at the top-centre of the primary screen. The window
-/// resizes itself with a cubic ease between the idle, hover, AI and settings states.
+/// Borderless topmost notch positioned at the top-centre of the primary screen. The window
+/// springs between the idle notch, hover strip, expanded workspace and update banner.
 /// </summary>
 public partial class MainWindow : Window
 {
-    private const double IdleWidth = 300;
-    private const double IdleHeight = 46;
-    private const double HoverWidth = 430;
-    private const double HoverHeight = 58;
-    private const double ExpandedWidth = 600;
-    private const double ExpandedHeight = 470;
-    private const double UpdateWidth = 470;
-    private const double UpdateHeight = 120;
+    private const double ShellMargin = 10;
+    private const double HoverWidth = 500;
+    private const double HoverHeight = 78;
+    private const double ExpandedWidth = 700;
+    private const double ExpandedHeight = 644;
+    private const double UpdateWidth = 520;
+    private const double UpdateHeight = 178;
 
-    private static readonly TimeSpan ResizeDuration = TimeSpan.FromMilliseconds(280);
-    private static readonly TimeSpan FadeDuration = TimeSpan.FromMilliseconds(180);
+    private static readonly TimeSpan ResizeDuration = TimeSpan.FromMilliseconds(320);
+    private static readonly TimeSpan FadeDuration = TimeSpan.FromMilliseconds(170);
 
     private enum BarState
     {
         Idle,
         Hover,
-        Active,
-        Settings,
+        Expanded,
         Update
     }
 
@@ -48,14 +48,19 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         DataContext = viewModel;
-        Width = IdleWidth;
-        Height = IdleHeight;
+
+        Width = IdleWindowWidth;
+        Height = IdleWindowHeight;
 
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         SizeChanged += OnWindowSizeChanged;
         Loaded += OnWindowLoaded;
         Closed += OnWindowClosed;
     }
+
+    private double IdleWindowWidth => _viewModel.IdleWidth + (ShellMargin * 2);
+
+    private double IdleWindowHeight => _viewModel.IdleHeight + (ShellMargin * 2);
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -76,10 +81,7 @@ public partial class MainWindow : Window
         SetState(BarState.Idle, animate: false);
     }
 
-    private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        Reposition();
-    }
+    private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e) => Reposition();
 
     private void Reposition()
     {
@@ -87,7 +89,9 @@ public partial class MainWindow : Window
         var width = ActualWidth > 0 ? ActualWidth : Width;
 
         Left = workArea.Left + ((workArea.Width - width) / 2);
-        Top = workArea.Top + 10;
+        Top = _viewModel.IsNotchAttached
+            ? workArea.Top - ShellMargin
+            : workArea.Top + 4;
     }
 
     // The WM_HOTKEY callback is dispatched on the UI thread, so no marshalling is required.
@@ -95,16 +99,16 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (_state is BarState.Active or BarState.Settings)
+            if (_state is BarState.Expanded or BarState.Update)
             {
                 CollapseToIdle();
                 return;
             }
 
-            _viewModel.IsSettingsOpen = false;
+            _viewModel.ActiveTab = NotchTab.Ai;
             await _viewModel.CaptureSelectionAsync();
 
-            SetState(BarState.Active);
+            SetState(BarState.Expanded);
             Activate();
             FocusPrompt();
         }
@@ -116,13 +120,20 @@ public partial class MainWindow : Window
 
     private void FocusPrompt()
     {
-        if (_viewModel.IsSettingsOpen)
+        if (_viewModel.ActiveTab != NotchTab.Ai)
         {
             return;
         }
 
-        PromptBox.Focus();
-        Keyboard.Focus(PromptBox);
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            var prompt = FindVisualChild<TextBox>(AiView);
+            prompt?.Focus();
+            if (prompt is not null)
+            {
+                Keyboard.Focus(prompt);
+            }
+        }));
     }
 
     private void SetState(BarState state, bool animate = true)
@@ -132,28 +143,26 @@ public partial class MainWindow : Window
         var (width, height) = state switch
         {
             BarState.Hover => (HoverWidth, HoverHeight),
-            BarState.Active => (ExpandedWidth, ExpandedHeight),
-            BarState.Settings => (ExpandedWidth, ExpandedHeight),
+            BarState.Expanded => (ExpandedWidth, ExpandedHeight),
             BarState.Update => (UpdateWidth, UpdateHeight),
-            _ => (IdleWidth, IdleHeight)
+            _ => (IdleWindowWidth, IdleWindowHeight)
         };
 
         AnimateWindowSize(width, height, animate);
         FadePanel(IdleView, state == BarState.Idle, animate);
         FadePanel(HoverView, state == BarState.Hover, animate);
-        FadePanel(ActiveView, state is BarState.Active or BarState.Settings, animate);
+        FadePanel(ExpandedView, state == BarState.Expanded, animate);
         FadePanel(UpdateView, state == BarState.Update, animate);
     }
 
     private void CollapseToIdle()
     {
-        // Shrink first so the IsSettingsOpen change below cannot re-expand the bar.
         if (_state != BarState.Idle)
         {
             SetState(BarState.Idle);
         }
 
-        _viewModel.IsSettingsOpen = false;
+        _viewModel.IsProviderMenuOpen = false;
         _viewModel.StatusMessage = "Ready";
 
         if (_viewModel.IsUpdateBannerVisible)
@@ -174,7 +183,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var easing = new BackEase { Amplitude = 0.16, EasingMode = EasingMode.EaseOut };
 
         BeginAnimation(WidthProperty, new DoubleAnimation(width, ResizeDuration)
         {
@@ -223,6 +232,13 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnMascotPetted(object? sender, EventArgs e) => _viewModel.PetMascot();
+
+    private void OnProviderChipClick(object sender, RoutedEventArgs e)
+    {
+        _viewModel.IsProviderMenuOpen = !_viewModel.IsProviderMenuOpen;
+    }
+
     private void OnWindowKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape)
@@ -232,27 +248,56 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnPromptKeyDown(object sender, KeyEventArgs e)
+    private void OnCloseClick(object sender, RoutedEventArgs e) => CollapseToIdle();
+
+    private void OnDragEnter(object sender, DragEventArgs e) => HandleDrag(e);
+
+    private void OnDragOver(object sender, DragEventArgs e) => HandleDrag(e);
+
+    private void HandleDrag(DragEventArgs e)
     {
-        if (e.Key == Key.Enter)
+        if (e.Data.GetDataPresent(DataFormats.FileDrop))
         {
-            if (_viewModel.AskCommand.CanExecute(null))
+            e.Effects = DragDropEffects.Copy;
+
+            if (_state is BarState.Idle or BarState.Hover)
             {
-                _viewModel.AskCommand.Execute(null);
+                SetState(BarState.Expanded);
             }
 
-            e.Handled = true;
+            _viewModel.SetDraggingFiles(true);
         }
+        else
+        {
+            e.Effects = DragDropEffects.None;
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnDragLeave(object sender, DragEventArgs e)
+    {
+        _viewModel.SetDraggingFiles(false);
+    }
+
+    private void OnFileDrop(object sender, DragEventArgs e)
+    {
+        _viewModel.SetDraggingFiles(false);
+
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths && paths.Length > 0)
+        {
+            _viewModel.AddFiles(paths);
+            SetState(BarState.Expanded);
+            Activate();
+        }
+
+        e.Handled = true;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
         {
-            case nameof(MainViewModel.Response):
-                ResponseScroll.ScrollToEnd();
-                break;
-
             case nameof(MainViewModel.IsUpdateBannerVisible):
                 if (_viewModel.IsUpdateBannerVisible)
                 {
@@ -268,16 +313,23 @@ public partial class MainWindow : Window
 
                 break;
 
-            case nameof(MainViewModel.IsSettingsOpen):
-                if (_viewModel.IsSettingsOpen)
+            case nameof(MainViewModel.IsNotchAttached):
+                Reposition();
+                break;
+
+            case nameof(MainViewModel.IdleWidth):
+            case nameof(MainViewModel.IdleHeight):
+                if (_state == BarState.Idle)
                 {
-                    SetState(BarState.Settings);
-                    ApiKeyBox.Password = _viewModel.ApiKey;
-                    ApiKeyBox.Focus();
+                    SetState(BarState.Idle);
                 }
-                else if (_state is BarState.Active or BarState.Settings)
+
+                Reposition();
+                break;
+
+            case nameof(MainViewModel.ActiveTab):
+                if (_state == BarState.Expanded && _viewModel.ActiveTab == NotchTab.Ai)
                 {
-                    SetState(BarState.Active);
                     FocusPrompt();
                 }
 
@@ -285,19 +337,27 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnApiKeyChanged(object sender, RoutedEventArgs e)
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
     {
-        _viewModel.ApiKey = ApiKeyBox.Password;
-    }
+        var count = VisualTreeHelper.GetChildrenCount(parent);
 
-    private void OnCloseClick(object sender, RoutedEventArgs e)
-    {
-        CollapseToIdle();
-    }
+        for (var index = 0; index < count; index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
 
-    private void OnExitClick(object sender, RoutedEventArgs e)
-    {
-        Application.Current?.Shutdown();
+            if (child is T typed)
+            {
+                return typed;
+            }
+
+            var nested = FindVisualChild<T>(child);
+            if (nested is not null)
+            {
+                return nested;
+            }
+        }
+
+        return null;
     }
 
     private void OnWindowClosed(object? sender, EventArgs e)

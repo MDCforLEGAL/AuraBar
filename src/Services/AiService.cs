@@ -25,35 +25,35 @@ public sealed class AiServiceException : Exception
 }
 
 /// <summary>
-/// Minimal streaming client for OpenAI/DeepSeek compatible chat completions APIs.
+/// Streaming client for the saved AI profiles. OpenAI-compatible endpoints use
+/// <c>/v1/chat/completions</c>, Anthropic profiles use <c>/v1/messages</c>.
 /// Tokens are yielded as soon as the server sends them.
 /// </summary>
 public sealed class AiService
 {
+    private const string AnthropicVersion = "2023-06-01";
+
     private static readonly HttpClient Http = new()
     {
         Timeout = Timeout.InfiniteTimeSpan
     };
 
-    private readonly SettingsService _settings;
+    private readonly SettingsService? _settings;
 
+    public AiService()
+    {
+    }
+
+    /// <summary>Legacy constructor kept for the single-provider call site.</summary>
     public AiService(SettingsService settings)
     {
         _settings = settings;
     }
 
-    /// <summary>Builds the chat-completions endpoint from a user supplied base URL.</summary>
+    /// <summary>Builds the OpenAI-compatible chat-completions endpoint from a user supplied base URL.</summary>
     public static Uri BuildEndpoint(string baseUrl)
     {
-        var raw = string.IsNullOrWhiteSpace(baseUrl) ? AppSettings.DefaultBaseUrl : baseUrl.Trim();
-
-        if (!raw.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
-            !raw.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            raw = "https://" + raw;
-        }
-
-        raw = raw.TrimEnd('/');
+        var raw = NormalizeBaseUrl(baseUrl);
 
         if (raw.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
         {
@@ -65,22 +65,67 @@ public sealed class AiService
             return new Uri(raw + "/chat/completions", UriKind.Absolute);
         }
 
+        // Versioned bases such as https://host/api/v1/paid already carry the version segment.
+        if (raw.Contains("/v1/", StringComparison.OrdinalIgnoreCase))
+        {
+            return new Uri(raw + "/chat/completions", UriKind.Absolute);
+        }
+
         return new Uri(raw + "/v1/chat/completions", UriKind.Absolute);
     }
 
+    /// <summary>Builds the Anthropic messages endpoint from a user supplied base URL.</summary>
+    public static Uri BuildAnthropicEndpoint(string baseUrl)
+    {
+        var raw = NormalizeBaseUrl(baseUrl);
+
+        if (raw.EndsWith("/messages", StringComparison.OrdinalIgnoreCase) &&
+            raw.Contains("/v1/", StringComparison.OrdinalIgnoreCase))
+        {
+            return new Uri(raw, UriKind.Absolute);
+        }
+
+        if (raw.EndsWith("/v1", StringComparison.OrdinalIgnoreCase))
+        {
+            return new Uri(raw + "/messages", UriKind.Absolute);
+        }
+
+        return new Uri(raw + "/v1/messages", UriKind.Absolute);
+    }
+
+    /// <summary>Streams tokens through the active profile from the legacy settings instance.</summary>
+    public IAsyncEnumerable<string> StreamChatAsync(
+        IReadOnlyList<AiMessage> messages,
+        CancellationToken cancellationToken = default)
+    {
+        var profile = _settings is null ? null : SettingsService.ResolveActiveProfile(_settings.Current);
+
+        if (profile is null)
+        {
+            throw new AiServiceException("Add an AI profile in Settings first.");
+        }
+
+        return StreamChatAsync(profile, messages, cancellationToken);
+    }
+
     /// <summary>
-    /// Streams assistant tokens for the supplied conversation. Throws
+    /// Streams assistant tokens for the supplied conversation through one profile. Throws
     /// <see cref="AiServiceException"/> for configuration or transport problems.
     /// </summary>
     public async IAsyncEnumerable<string> StreamChatAsync(
+        AiProfile profile,
         IReadOnlyList<AiMessage> messages,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var settings = _settings.Current;
-
-        if (string.IsNullOrWhiteSpace(settings.ApiKey))
+        if (profile is null)
         {
-            throw new AiServiceException("Add your API key in Settings first.");
+            throw new AiServiceException("No AI profile is selected.");
+        }
+
+        if (string.IsNullOrWhiteSpace(profile.ApiKey))
+        {
+            throw new AiServiceException(
+                "Add an API key for " + profile.Name + " in Settings first.");
         }
 
         if (messages.Count == 0)
@@ -88,20 +133,26 @@ public sealed class AiService
             yield break;
         }
 
-        var payload = new
-        {
-            model = string.IsNullOrWhiteSpace(settings.Model) ? AppSettings.DefaultModel : settings.Model,
-            stream = true,
-            temperature = 0.4,
-            messages = messages.Select(message => new { role = message.Role, content = message.Content }).ToArray()
-        };
+        var endpoint = profile.Kind == AiProfileKind.Anthropic
+            ? BuildAnthropicEndpoint(profile.BaseUrl)
+            : BuildEndpoint(profile.BaseUrl);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, BuildEndpoint(settings.BaseUrl))
-        {
-            Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
-        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
 
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey.Trim());
+        if (profile.Kind == AiProfileKind.Anthropic)
+        {
+            request.Content = new StringContent(
+                BuildAnthropicPayload(profile, messages), Encoding.UTF8, "application/json");
+            request.Headers.TryAddWithoutValidation("x-api-key", profile.ApiKey.Trim());
+            request.Headers.TryAddWithoutValidation("anthropic-version", AnthropicVersion);
+        }
+        else
+        {
+            request.Content = new StringContent(
+                BuildOpenAiPayload(profile, messages), Encoding.UTF8, "application/json");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", profile.ApiKey.Trim());
+        }
+
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
 
         HttpResponseMessage? response = null;
@@ -124,7 +175,8 @@ public sealed class AiService
             if (!response.IsSuccessStatusCode)
             {
                 var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                throw new AiServiceException($"AI endpoint returned {(int)response.StatusCode}: {Simplify(body)}");
+                throw new AiServiceException(
+                    $"{profile.Name} returned {(int)response.StatusCode}: {Simplify(body)}");
             }
 
             Stream stream;
@@ -138,6 +190,7 @@ public sealed class AiService
             }
 
             using var reader = new StreamReader(stream, Encoding.UTF8);
+            var anthropic = profile.Kind == AiProfileKind.Anthropic;
 
             while (true)
             {
@@ -158,7 +211,14 @@ public sealed class AiService
                     break;
                 }
 
-                if (line.Length == 0 || !line.StartsWith("data:", StringComparison.Ordinal))
+                if (line.Length == 0 || line.StartsWith("event:", StringComparison.Ordinal) ||
+                    line.StartsWith("id:", StringComparison.Ordinal) ||
+                    line.StartsWith("retry:", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (!line.StartsWith("data:", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -175,12 +235,138 @@ public sealed class AiService
                     break;
                 }
 
+                if (anthropic)
+                {
+                    var (chunk, done, error) = ReadAnthropicChunk(data);
+
+                    if (error is not null)
+                    {
+                        throw new AiServiceException(error);
+                    }
+
+                    if (done)
+                    {
+                        break;
+                    }
+
+                    if (!string.IsNullOrEmpty(chunk))
+                    {
+                        yield return chunk;
+                    }
+
+                    continue;
+                }
+
                 var token = TryReadToken(data);
                 if (!string.IsNullOrEmpty(token))
                 {
                     yield return token;
                 }
             }
+        }
+    }
+
+    private static string BuildOpenAiPayload(AiProfile profile, IReadOnlyList<AiMessage> messages)
+    {
+        var payload = new
+        {
+            model = string.IsNullOrWhiteSpace(profile.Model) ? AppSettings.DefaultModel : profile.Model,
+            stream = true,
+            temperature = 0.4,
+            messages = messages.Select(message => new { role = message.Role, content = message.Content }).ToArray()
+        };
+
+        return JsonSerializer.Serialize(payload);
+    }
+
+    private static string BuildAnthropicPayload(AiProfile profile, IReadOnlyList<AiMessage> messages)
+    {
+        var system = string.Join(
+            "\n\n",
+            messages.Where(message => message.Role == "system").Select(message => message.Content));
+
+        var conversation = messages
+            .Where(message => message.Role != "system")
+            .Select(message => new
+            {
+                role = message.Role == "assistant" ? "assistant" : "user",
+                content = message.Content
+            })
+            .ToArray();
+
+        var payload = new Dictionary<string, object?>
+        {
+            ["model"] = string.IsNullOrWhiteSpace(profile.Model) ? "claude-sonnet-4-5" : profile.Model,
+            ["max_tokens"] = 2048,
+            ["stream"] = true,
+            ["messages"] = conversation
+        };
+
+        if (!string.IsNullOrWhiteSpace(system))
+        {
+            payload["system"] = system;
+        }
+
+        return JsonSerializer.Serialize(payload);
+    }
+
+    private static string NormalizeBaseUrl(string? baseUrl)
+    {
+        var raw = string.IsNullOrWhiteSpace(baseUrl) ? AppSettings.DefaultBaseUrl : baseUrl.Trim();
+
+        if (!raw.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !raw.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            raw = "https://" + raw;
+        }
+
+        return raw.TrimEnd('/');
+    }
+
+    private static (string? Chunk, bool Done, string? Error) ReadAnthropicChunk(string data)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(data);
+            var root = document.RootElement;
+
+            if (!root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String)
+            {
+                return (null, false, null);
+            }
+
+            switch (type.GetString())
+            {
+                case "content_block_delta":
+                    if (root.TryGetProperty("delta", out var delta) &&
+                        delta.TryGetProperty("text", out var text) &&
+                        text.ValueKind == JsonValueKind.String)
+                    {
+                        return (text.GetString(), false, null);
+                    }
+
+                    return (null, false, null);
+
+                case "message_stop":
+                    return (null, true, null);
+
+                case "error":
+                    if (root.TryGetProperty("error", out var error) &&
+                        error.TryGetProperty("message", out var message) &&
+                        message.ValueKind == JsonValueKind.String)
+                    {
+                        return (null, false, message.GetString());
+                    }
+
+                    return (null, false, "The Claude endpoint reported an error.");
+
+                default:
+                    return (null, false, null);
+            }
+        }
+        catch (JsonException)
+        {
+            return (null, false, null);
         }
     }
 

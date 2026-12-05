@@ -1,0 +1,144 @@
+<UserControl x:Class="AuraBar.UI.Views.MediaToolsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Now playing -->
+        <Border Grid.Row="0" Style="{StaticResource Card}" Padding="12,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource IconButton}"
+                            Content="&#xE892;"
+                            ToolTip="Previous track"
+                            Command="{Binding PreviousCommand}" />
+                    <Button Style="{StaticResource IconButton}"
+                            Content="{Binding PlayPauseGlyph}"
+                            FontSize="15"
+                            Width="36"
+                            Height="36"
+                            ToolTip="Play / pause"
+                            Command="{Binding TogglePlayPauseCommand}" />
+                    <Button Style="{StaticResource IconButton}"
+                            Content="&#xE893;"
+                            ToolTip="Next track"
+                            Command="{Binding NextCommand}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding TrackTitle}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimary}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding TrackArtist}"
+                               Margin="0,2,0,0"
+                               FontSize="10.5"
+                               Foreground="{StaticResource TextMuted}"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Volume -->
+        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,8,0,0" Padding="12,10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid>
+                    <TextBlock Text="SYSTEM VOLUME" Style="{StaticResource SectionLabel}" Margin="0" />
+                    <TextBlock HorizontalAlignment="Right"
+                               Text="{Binding VolumeText}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimary}" />
+                </Grid>
+
+                <Grid Grid.Row="1" Margin="0,3,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="&#xE767;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               Foreground="{StaticResource TextMuted}" />
+
+                    <Slider Grid.Column="1"
+                            Margin="10,0"
+                            Style="{StaticResource BarSlider}"
+                            Minimum="0"
+                            Maximum="100"
+                            SmallChange="1"
+                            LargeChange="10"
+                            IsEnabled="{Binding IsVolumeAvailable}"
+                            Value="{Binding Volume, Mode=TwoWay}" />
+
+                    <Button Grid.Column="2"
+                            Style="{StaticResource ChipButton}"
+                            ToolTip="Mute / unmute"
+                            Command="{Binding ToggleMuteCommand}"
+                            IsEnabled="{Binding IsVolumeAvailable}">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="11">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="&#xE767;" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                            <Setter Property="Text" Value="&#xE74F;" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Button>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- Quick tools -->
+        <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,8,0,0" Padding="12,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Screenshot to the shelf" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="Captures the primary screen as a PNG and drops it on the File Shelf."
+                               Margin="0,3,0,0"
+                               Style="{StaticResource HintText}" />
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Style="{StaticResource AccentButton}"
+                        Content="Capture"
+                        VerticalAlignment="Center"
+                        Margin="10,0,0,0"
+                        Command="{Binding CaptureScreenshotCommand}" />
+            </Grid>
+        </Border>
+
+        <TextBlock Grid.Row="3"
+                   Margin="0,8,0,0"
+                   Text="Media controls drive whichever Windows media session is active — Spotify, a browser tab, Groove or anything else that reports transport controls."
+                   Style="{StaticResource HintText}" />
+    </Grid>
+</UserControl>
