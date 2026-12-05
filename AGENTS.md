@@ -14,9 +14,15 @@ Release every completed change without waiting to be asked. After the change bui
 
 1. Bump `<Version>` in `AuraBar.csproj` following the rule below.
 2. Add a matching `## [x.y.z] - YYYY-MM-DD` section to `CHANGELOG.md` describing what shipped.
-3. Commit, then create and push the tag `vx.y.z` — the tag push is what runs
+3. Commit, then create the tag `vx.y.z` — the tag push is what runs
    `.github/workflows/release.yml`, which builds `AuraBar-win-x64.exe` and publishes the GitHub
    Release with the changelog section as its notes.
+
+Tooling notes for this environment: `cloud_git push` only pushes the branch, and the shell has no
+GitHub credentials, so `git push origin vx.y.z` fails. Create the tag through the GitHub
+integration instead (`GITHUB_CREATE_A_REFERENCE`, ref `refs/tags/vx.y.z`, sha = the commit now on
+`main`); that tag push starts the release workflow. Wait for the run to finish and confirm the
+release with `GITHUB_GET_A_RELEASE_BY_TAG_NAME`.
 
 ## Versioning
 
