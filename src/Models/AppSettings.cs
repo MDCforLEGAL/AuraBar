@@ -28,6 +28,13 @@ public static class AccentThemes
     public const string Stealth = "stealth";
 }
 
+/// <summary>Optical glass palette keys persisted in config.json.</summary>
+public static class GlassModes
+{
+    public const string Dark = "dark";
+    public const string Light = "light";
+}
+
 /// <summary>Mascot personality keys persisted in config.json.</summary>
 public static class MascotPersonalities
 {
@@ -72,6 +79,12 @@ public sealed class AppSettings
     public string MascotPersonality { get; set; } = MascotPersonalities.Playful;
 
     public bool ClipboardHistoryEnabled { get; set; } = true;
+
+    /// <summary>Smoked obsidian glass (<c>dark</c>) or solar quartz glass (<c>light</c>).</summary>
+    public string GlassMode { get; set; } = GlassModes.Dark;
+
+    /// <summary>Whether the web UI may play its procedural Web Audio foley ticks.</summary>
+    public bool FoleyEnabled { get; set; } = true;
 
     /// <summary>Whether AuraBar silently checks GitHub Releases for a newer build on startup.</summary>
     public bool CheckForUpdatesOnStartup { get; set; } = true;

@@ -4,12 +4,13 @@
 
 ### The AI-powered dynamic island for Windows.
 
-A borderless floating notch at the top of your screen with a small vector companion, a file shelf,
-clipboard history, media controls and streaming answers from Freebuff, DeepSeek, Claude, OpenAI or any
-compatible endpoint.
+A borderless floating notch at the top of your screen, rendered as real 2D signed-distance-field optical
+glass inside a transparent WebView2 surface. A small vector companion, four liquid satellite lenses, a file
+shelf, clipboard history, media controls and streaming answers from Freebuff, DeepSeek, Claude, OpenAI or
+any compatible endpoint.
 
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
-[![WPF](https://img.shields.io/badge/UI-WPF-0C54C2?logo=windows&logoColor=white)](https://learn.microsoft.com/dotnet/desktop/wpf/)
+[![WPF](https://img.shields.io/badge/UI-WPF%20%2B%20WebView2-0C54C2?logo=windows&logoColor=white)](https://learn.microsoft.com/dotnet/desktop/wpf/)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4?logo=windows11&logoColor=white)](#requirements)
 [![License](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
 [![PRs](https://img.shields.io/badge/PRs-welcome-brightgreen)](#contributing)
@@ -23,27 +24,34 @@ compatible endpoint.
 
 ## Why AuraBar
 
-Most "AI desktop assistants" are Electron apps that swallow 400 MB of RAM before you have typed a single
-character. AuraBar is the opposite: a native **C# / WPF** app on **.NET 8** that draws one rounded bar and
-nothing else. No browser engine, no webview, no background scheduler, no telemetry.
+Most "AI desktop assistants" are Electron apps that ship a whole browser and swallow hundreds of megabytes.
+AuraBar is a hybrid: all of its services, hotkeys, AI streaming, media control and updater are native
+**C# / .NET 8**, while the visible notch is a transparent **WebView2** surface running a small local
+JavaScript bundle. There is no remote page, no telemetry and no background scheduler.
 
-- **Feels native.** Windows 11 dark translucent glass, 1 px hairline border, cubic-eased morphing between states.
+- **Real optical glass.** Every frame evaluates 2D SDF primitives, blends them with a polynomial smooth
+  minimum and traces sub-pixel contours, so the pill genuinely melts into its satellite lenses.
+- **Feels native.** Smoked obsidian or solar quartz glass, specular rim, chromatic caustic, spring morphing.
 - **Never in the way.** A compact pill in the top-centre of your screen that expands only when you want it.
 - **Keyboard first.** `Alt + Space` opens it from anywhere, over any application, in every window.
-- **Bring your own model.** Save Freebuff, DeepSeek, Claude and OpenAI profiles side by side and switch with one click.
-- **A companion, not a logo.** Coucou blinks, breathes, watches your cursor and changes expression with what AuraBar is doing.
+- **Bring your own model.** Freebuff, DeepSeek, Claude and OpenAI profiles side by side, one-click switching.
+- **A companion, not a logo.** Coucou blinks, tracks your cursor, pets, and reacts to streaming, media and drags.
 
 ## Features
 
 | | |
 |---|---|
-| **Glass notch UI** | Layered gradient glass, a 1 px specular top edge, drop shadow and spring-eased morphing between *idle*, *hover*, *workspace* and *update*. |
-| **Coucou the mascot** | A vector companion drawn entirely in XAML: breathing, natural blinking, cursor-tracking pupils, happy squints when petted, spinning analysis rings while AI streams, bars while media plays and wide eyes while you drag files. |
-| **Notch appearance** | MacBook top-attached notch or floating island, compact/normal/wide idle sizes, five accent glows (Cyber Cyan, Claude Amber, DeepSeek Blue, Emerald, Stealth) and a glass opacity slider. |
+| **SDF liquid glass** | 60 fps signed-distance-field body (`sdRoundBox`, `sdCapsuleH`, `sdCircle`, `smin`) traced by marching squares into SVG paths, with smoked glass gradients, shadow, specular bevel, caustic rim and accent caustics. |
+| **Coucou the mascot** | A vector companion inside the glass: natural blinking, cursor-tracking pupils, pet squints and bounce, streaming orbit rings, distorted excited eyes while dragging files. |
+| **Liquid satellite bloom** | Hovering the bar blooms four circular smoked lenses out of the capsule through `smin` necks: **AI**, **Files**, **Clips**, **Gear**. |
+| **Audio-reactive glass** | While Windows media plays, equalizer filaments glow in the pill and a small pulse orb is smooth-min-ed into the body so the contour breathes with the track. |
+| **Elastic volume** | A sapphire-fluid slider adjusts the Windows master volume; pulling past 0 % or 100 % rubber-bands with a `tanh` overstretch applied to the glass contour. |
+| **Liquid copy & hold-to-delete** | Copying splits a violet **Copied** lens upward with an hourglass pinch; holding delete floods the glass ruby with a micro-tremor before collapsing into **Deleted**. |
+| **Notch appearance** | MacBook top-attached notch or floating island, compact/normal/wide idle sizes, five accent glows, glass opacity, and **Dark Smoked** vs **Light Quartz** glass. |
 | **AI profiles** | Saved Freebuff, DeepSeek, Claude and OpenAI profiles with their own base URL, key and model. Switch from the notch header or Settings; Claude uses the native Anthropic messages API. |
 | **File shelf** | Drop files anywhere on the notch to hold them, drag them back out into any app, or send text/code files to the active AI. |
 | **Clipboard history** | The last ten copied text snippets, kept in memory only, with pause and clear controls plus one-click copy or "Ask AI". |
-| **Windows media control** | Reads the active `GlobalSystemMediaTransportControlsSession` (Spotify, Chrome, Edge, Groove, …) and offers play/pause, next, previous and a system volume slider. |
+| **Windows media control** | Reads the active `GlobalSystemMediaTransportControlsSession` (Spotify, Chrome, Edge, Groove, …) and offers play/pause, next, previous, screenshot and the elastic system volume slider. |
 | **Quick tools** | Capture the primary screen as a PNG straight onto the file shelf. |
 | **Focus-safe text capture** | Press the hotkey anywhere: AuraBar backs up your clipboard, releases the held `Alt`, sends `Ctrl + C`, reads the selection, then restores your original clipboard — text, image or files. |
 | **Streaming AI** | Server-sent-event streaming from OpenAI-compatible endpoints and Anthropic. Tokens appear as they arrive; nothing blocks the UI thread. |
@@ -58,13 +66,14 @@ nothing else. No browser engine, no webview, no background scheduler, no telemet
 | `Enter` | Prompt field | Send the typed prompt |
 | `←` / `→` (buttons) | Media row | Previous / next track, play/pause |
 
-Hover the idle notch to reveal the media row, file shelf, clipboard and settings shortcuts without opening
-the workspace. Click or double-click Coucou to pet it.
+Hover the idle capsule to bloom the four satellite lenses, then click one to open that workspace. Click
+Coucou to pet it; press `Esc` or the ✕ to collapse back to the pill.
 
 ## Requirements
 
 - Windows 10 1809+ or Windows 11 (x64 / arm64)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) to build; the .NET 8 Desktop Runtime to run a published build
+- [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (preinstalled on Windows 11 and up-to-date Windows 10)
 - An API key for DeepSeek, OpenAI, or another OpenAI-compatible provider
 
 ## Quick start
@@ -80,10 +89,10 @@ Or open `AuraBar.csproj` directly in **Visual Studio 2022** (17.8 or newer), sel
 
 The app starts minimized to a pill at the top-centre of your primary display:
 
-1. Hover the notch → click the gear (or open the workspace and choose **Settings**).
+1. Hover the capsule → click the **Gear** satellite.
 2. Under **AI profiles**, add **Freebuff**, **DeepSeek**, **Claude**, **OpenAI** or a custom profile.
 3. Paste the **API key** for that profile. The base URL and model are pre-filled and editable.
-4. Press `Alt + Space`, then select text anywhere and press `Alt + Space` again to open the workspace.
+4. Select text anywhere and press `Alt + Space` to capture it and open the AI workspace.
 
 Publish a self-contained single-file executable (no runtime install required):
 
@@ -113,6 +122,8 @@ Settings are persisted as JSON and reloaded on start:
   "MascotEnabled": true,
   "MascotPersonality": "playful",
   "ClipboardHistoryEnabled": true,
+  "GlassMode": "dark",
+  "FoleyEnabled": true,
   "CheckForUpdatesOnStartup": true
 }
 ```
@@ -129,6 +140,8 @@ Settings are persisted as JSON and reloaded on start:
 - **AccentTheme** — `cyber`, `amber`, `deepseek`, `emerald` or `stealth`.
 - **BackgroundOpacity** — glass opacity, clamped to `0.35`–`1.0`.
 - **MascotEnabled / MascotPersonality** — hide Coucou or choose `calm`, `playful` or `chatty`.
+- **GlassMode** — `dark` (smoked obsidian) or `light` (solar quartz).
+- **FoleyEnabled** — allow the optional Web Audio ticks and chimes.
 - **ClipboardHistoryEnabled** — keep the last ten copied snippets in memory (never on disk).
 - **CheckForUpdatesOnStartup** — run a silent GitHub release check at launch and show an update card
   when a newer build exists. Toggle it in **Settings**; it is enabled by default.
@@ -153,9 +166,9 @@ and offline failures are reported in **Settings → Check for updates** instead 
 ## Architecture
 
 ```
-AuraBar.csproj              WPF app targeting net8.0-windows10.0.19041.0
+AuraBar.csproj              C# host targeting net8.0-windows10.0.19041.0
 app.manifest                PerMonitorV2 DPI awareness, Win10/11 compatibility
-App.xaml / App.xaml.cs      Composition root + the glass design system (tabs, sliders, cards)
+App.xaml / App.xaml.cs      Composition root (services → view model → WebView2 window)
 src/
   Core/
     NativeMethods.cs        RegisterHotKey/SendInput/MapVirtualKey/GetCursorPos P/Invoke
@@ -171,37 +184,43 @@ src/
     ShelfFile.cs            File shelf item, text detection and icon glyph
   Services/
     AiService.cs            Streaming SSE client for OpenAI-compatible and Anthropic endpoints
-    AudioService.cs         Core Audio volume/mute for the media tab
+    AudioService.cs         Core Audio volume/mute for the media pane
     ClipboardService.cs     Dispatcher-pumped, memory-only clipboard history (10 items)
     MediaService.cs         GlobalSystemMediaTransportControlsSessionManager wrapper
     SettingsService.cs      Atomic JSON config + legacy profile migration
+    UpdateService.cs        GitHub Releases check, download and detached install
   UI/
-    Controls/MascotControl  Coucou: XAML vector mascot, timers and storyboards
-    Views/AiWorkspaceView   Quick actions, prompt and streaming output
-    Views/FileShelfView     Drag-in/drag-out shelf
-    Views/ClipboardView     Recent clips
-    Views/MediaToolsView    Transport, volume and screenshot
-    Views/SettingsView      Profiles, appearance, mascot, clipboard and updates
-    MainWindow.xaml(.cs)    Notch shell, tab strip, provider popup, spring animations
-    Converters.cs           Visibility/boolean converters
+    MainWindow.xaml(.cs)    Transparent topmost WebView2 host, hotkeys, native drag-and-drop, sizing
+    WebBridge.cs            Two-way JSON bridge: state snapshots + command dispatch
   ViewModels/
     AiProfileItem.cs        Observable, editable AI profile
     MainViewModel.cs        CommunityToolkit.Mvvm state and commands
+wwwroot/
+  index.html                SDF glass stage, Coucou mascot, satellites, all five panes
+  css/notch.css             Compact glass design system for the web surface
+  js/app.js                 Spring loop, contour tracer, micro-interactions, view logic
+  js/goo-engine.js          The Prism engine: SDF primitives, smin, Spring, marching squares,
+                            layered smoked-glass SVG filters, Web Audio foley
+  js/*.js                   Vendored Prism source modules used as the reference for the
+                            share / voice / volume / copy / hold / mode interactions
 ```
 
 Design notes:
 
-- **One window, four states.** The window itself animates its `Width`/`Height` with a `BackEase` spring,
-  keeping the transparent surface exactly the size of the visible notch so it never blocks clicks on the
-  desktop.
-- **Animations are compositor-friendly.** Coucou uses gradients and transforms only — no blurs per frame —
-  so blinking, breathing and pupil tracking stay smooth while the AI streams.
-- **No polling loops.** Media state is polled once per second with a `DispatcherTimer` plus session-change
-  events, so an idle AuraBar costs almost nothing.
-- **Nothing runs off the UI thread unsafely.** The AI stream is awaited on the dispatcher, so tokens append
-  directly to the bound `Response` property.
-- **Failures are visible, not fatal.** Every native/WinRT call is guarded; problems surface in the bar's status
-  line instead of crashing the process.
+- **Two runtimes, one app.** WPF owns windows, hotkeys, pipes and WinRT. WebView2 owns only pixels and
+  input inside the notch; the page loads only local assets, and every network call goes through the C# services.
+- **One bridge message shape.** Every host → web message is `{ type: "state", payload: … }`; every web →
+  host message is `{ type, payload }`. The bridge rebuilds the snapshot on a 60 ms dispatcher tick only
+  when state actually changed.
+- **The glass is a contour, not an image.** `evaluateField` samples the SDF on the engine's 4 px tracer
+  grid, `traceContourPath` walks it with marching squares, and the resulting `<path>` feeds the body,
+  clip path, crown, caustics and bevel. Shadows and gradients are plain SVG filters.
+- **Springs everywhere.** Size, height, vertical position, morph, bloom, overstretch, pet bounce and each
+  satellite lens use the same frame-rate-independent `Spring` solver from the engine.
+- **Self-contained releases.** Web assets are both copied to `wwwroot` for development and embedded in the
+  assembly; the single-file release extracts them to `%LocalAppData%\AuraBar\web` on launch.
+- **Failures are visible, not fatal.** Every native/WinRT/WebView2 call is guarded; problems surface in the
+  bar's status line instead of crashing the process.
 
 ## Roadmap
 

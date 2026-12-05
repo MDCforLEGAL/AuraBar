@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark light" />
+<title>AuraBar</title>
+<link rel="stylesheet" href="./css/notch.css" />
+</head>
+<body class="dark">
+<div id="app">
+  <svg id="stage" width="420" height="260" viewBox="0 0 420 260" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <filter id="nb-shadow" x="-30%" y="-40%" width="160%" height="190%">
+        <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity="0.66" />
+        <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.42" />
+      </filter>
+      <filter id="nb-bloom" x="-70%" y="-70%" width="240%" height="240%">
+        <feGaussianBlur stdDeviation="3" result="b" />
+        <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+      </filter>
+      <filter id="nb-soft" x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur stdDeviation="8" />
+      </filter>
+
+      <linearGradient id="nb-body-dark" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1E2431" stop-opacity="0.93" />
+        <stop offset="48%" stop-color="#141822" stop-opacity="0.95" />
+        <stop offset="100%" stop-color="#0B0E15" stop-opacity="0.97" />
+      </linearGradient>
+      <linearGradient id="nb-body-light" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FBF6EC" stop-opacity="0.96" />
+        <stop offset="52%" stop-color="#F0E7D8" stop-opacity="0.94" />
+        <stop offset="100%" stop-color="#DFD2BE" stop-opacity="0.93" />
+      </linearGradient>
+
+      <linearGradient id="nb-crown-dark" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.17" />
+        <stop offset="24%" stop-color="#E2ECFF" stop-opacity="0.055" />
+        <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0" />
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="nb-crown-light" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.62" />
+        <stop offset="30%" stop-color="#FFF8EC" stop-opacity="0.22" />
+        <stop offset="62%" stop-color="#FFFFFF" stop-opacity="0" />
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+      </linearGradient>
+
+      <linearGradient id="nb-bounce" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#93C5FD" stop-opacity="0" />
+        <stop offset="74%" stop-color="#93C5FD" stop-opacity="0" />
+        <stop offset="95%" stop-color="#CBD5F5" stop-opacity="0.09" />
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.16" />
+      </linearGradient>
+
+      <linearGradient id="nb-specular-dark" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.4" />
+        <stop offset="30%" stop-color="#D8E2F4" stop-opacity="0.16" />
+        <stop offset="72%" stop-color="#94A3B8" stop-opacity="0.08" />
+        <stop offset="100%" stop-color="#E2ECFF" stop-opacity="0.24" />
+      </linearGradient>
+      <linearGradient id="nb-specular-light" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
+        <stop offset="34%" stop-color="#FFF6E8" stop-opacity="0.5" />
+        <stop offset="74%" stop-color="#B7A48C" stop-opacity="0.28" />
+        <stop offset="100%" stop-color="#8A7660" stop-opacity="0.42" />
+      </linearGradient>
+
+      <linearGradient id="nb-caustic-rim" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.7" />
+        <stop offset="32%" stop-color="#E0E7FF" stop-opacity="0.3" />
+        <stop offset="68%" stop-color="#C4B5FD" stop-opacity="0.34" />
+        <stop offset="100%" stop-color="#FDBA74" stop-opacity="0.56" />
+      </linearGradient>
+
+      <radialGradient id="nb-accent" cx="50%" cy="42%" r="62%">
+        <stop id="accentStopA" offset="0%" stop-color="#5BE7FF" stop-opacity="0.3" />
+        <stop id="accentStopB" offset="58%" stop-color="#5BE7FF" stop-opacity="0.09" />
+        <stop offset="100%" stop-color="#5BE7FF" stop-opacity="0" />
+      </radialGradient>
+
+      <linearGradient id="nb-sapphire" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#1D4ED8" stop-opacity="0.85" />
+        <stop offset="48%" stop-color="#3B82F6" stop-opacity="0.9" />
+        <stop offset="100%" stop-color="#7DD3FC" stop-opacity="0.95" />
+      </linearGradient>
+      <linearGradient id="nb-ruby" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#7F1D1D" stop-opacity="0.9" />
+        <stop offset="55%" stop-color="#DC2626" stop-opacity="0.9" />
+        <stop offset="100%" stop-color="#FB7185" stop-opacity="0.94" />
+      </linearGradient>
+      <linearGradient id="nb-violet" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.96" />
+        <stop offset="100%" stop-color="#6D28D9" stop-opacity="0.94" />
+      </linearGradient>
+
+      <radialGradient id="nb-mascot-glow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22" />
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="nb-mascot-body" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#F7FBFF" stop-opacity="0.97" />
+        <stop offset="55%" stop-color="#DCE8F5" stop-opacity="0.95" />
+        <stop offset="100%" stop-color="#AFBECF" stop-opacity="0.95" />
+      </linearGradient>
+      <linearGradient id="nb-mascot-body-light" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.99" />
+        <stop offset="60%" stop-color="#F6EBDD" stop-opacity="0.97" />
+        <stop offset="100%" stop-color="#CDB9A0" stop-opacity="0.96" />
+      </linearGradient>
+      <linearGradient id="nb-mascot-rim" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9" />
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.15" />
+      </linearGradient>
+
+      <clipPath id="nb-clip"><path id="clipPath" d="" /></clipPath>
+    </defs>
+
+    <g id="shake">
+      <path id="body" d="" fill="url(#nb-body-dark)" filter="url(#nb-shadow)" />
+
+      <g clip-path="url(#nb-clip)">
+        <rect id="accentWash" x="0" y="0" width="420" height="260" fill="url(#nb-accent)" opacity="0.62" />
+        <rect id="volumeFluid" x="20" y="200" width="0" height="26" fill="url(#nb-sapphire)" opacity="0" />
+        <line id="volumeMeniscus" x1="20" y1="200" x2="20" y2="226" stroke="#BAE6FD" stroke-width="1.2" opacity="0" />
+        <rect id="rubyFill" x="20" y="0" width="0" height="260" fill="url(#nb-ruby)" opacity="0" />
+        <line id="rubyEdge" x1="0" y1="0" x2="0" y2="260" stroke="#FECDD3" stroke-width="1.4" opacity="0" />
+        <g id="eq"></g>
+        <g id="mascot" transform="translate(120,36)">
+          <g id="streamRings" opacity="0">
+            <circle r="21" fill="none" stroke="#5BE7FF" stroke-width="1.2" stroke-dasharray="5 10" opacity="0.75" />
+            <circle r="28" fill="none" stroke="#5BE7FF" stroke-width="0.8" stroke-dasharray="2 15" opacity="0.45" />
+          </g>
+          <ellipse cx="0" cy="6" rx="17" ry="13" fill="url(#nb-mascot-glow)" />
+          <path id="mascotBodyPath" d="M-14 5 C-14 -8.5 -8 -13.5 0 -13.5 C8 -13.5 14 -8.5 14 5 C14 11.5 8 14.5 0 14.5 C-8 14.5 -14 11.5 -14 5 Z"
+                fill="url(#nb-mascot-body)" stroke="url(#nb-mascot-rim)" stroke-width="0.9" />
+          <g id="mascotFace">
+            <g id="eyesGroup">
+              <g class="eye">
+                <ellipse cx="-5" cy="0" rx="3.9" ry="4.9" fill="#0A0D13" />
+                <circle class="pupil" data-base="-5" cx="-5" cy="0" r="1.7" fill="#F2FBFF" />
+              </g>
+              <g class="eye">
+                <ellipse cx="5" cy="0" rx="3.9" ry="4.9" fill="#0A0D13" />
+                <circle class="pupil" data-base="5" cx="5" cy="0" r="1.7" fill="#F2FBFF" />
+              </g>
+            </g>
+            <g id="squintEyes" opacity="0">
+              <path d="M-8 1 q3.2 -4.4 6.4 0" stroke="#0A0D13" stroke-width="1.8" fill="none" stroke-linecap="round" />
+              <path d="M1.8 1 q3.2 -4.4 6.4 0" stroke="#0A0D13" stroke-width="1.8" fill="none" stroke-linecap="round" />
+            </g>
+            <path id="mouth" d="M-3 7 q3 2.6 6 0" stroke="#0A0D13" stroke-width="1.15" fill="none" stroke-linecap="round" opacity="0.55" />
+          </g>
+        </g>
+        <path id="crown" d="" fill="url(#nb-crown-dark)" pointer-events="none" />
+        <path id="bounce" d="" fill="url(#nb-bounce)" pointer-events="none" />
+      </g>
+
+      <path id="caustic" d="" fill="none" stroke="url(#nb-caustic-rim)" stroke-width="1.25" stroke-opacity="0.52" pointer-events="none" />
+      <path id="bevel" d="" fill="none" stroke="url(#nb-specular-dark)" stroke-width="1.15" pointer-events="none" />
+
+      <g id="satLayer">
+        <g class="sat" data-tab="ai" transform="translate(114,88)">
+          <circle class="sat-hit" r="26" fill="transparent" />
+          <circle class="sat-halo" r="25" fill="none" stroke="#5BE7FF" stroke-width="1" opacity="0" />
+          <path class="sat-glyph" d="M0 -9 C1 -3 3 -1 9 0 C3 1 1 3 0 9 C-1 3 -3 1 -9 0 C-3 -1 -1 -3 0 -9 Z" />
+          <text class="sat-label" y="14">AI</text>
+        </g>
+        <g class="sat" data-tab="files" transform="translate(306,88)">
+          <circle class="sat-hit" r="26" fill="transparent" />
+          <circle class="sat-halo" r="25" fill="none" stroke="#5BE7FF" stroke-width="1" opacity="0" />
+          <path class="sat-glyph" d="M-8.5 -7 h5.4 l2.2 2.8 H8.5 v10 a2 2 0 0 1 -2 2 H-6.5 a2 2 0 0 1 -2 -2 Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+          <text class="sat-label" y="14">Files</text>
+        </g>
+        <g class="sat" data-tab="clips" transform="translate(176,96)">
+          <circle class="sat-hit" r="26" fill="transparent" />
+          <circle class="sat-halo" r="25" fill="none" stroke="#5BE7FF" stroke-width="1" opacity="0" />
+          <rect class="sat-glyph" x="-7.5" y="-8" width="12" height="14" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.4" />
+          <path class="sat-glyph" d="M-4 -10.5 h8 a2.6 2.6 0 0 1 2.6 2.6 v9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          <text class="sat-label" y="14">Clips</text>
+        </g>
+        <g class="sat" data-tab="settings" transform="translate(244,96)">
+          <circle class="sat-hit" r="26" fill="transparent" />
+          <circle class="sat-halo" r="25" fill="none" stroke="#5BE7FF" stroke-width="1" opacity="0" />
+          <path class="sat-glyph" d="M-8 -5 h16 M-8 5 h16 M-3 -5 v0 M3 5 v0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none" />
+          <circle class="sat-glyph" cx="-3" cy="-5" r="2.1" fill="none" stroke="currentColor" stroke-width="1.4" />
+          <circle class="sat-glyph" cx="3" cy="5" r="2.1" fill="none" stroke="currentColor" stroke-width="1.4" />
+          <text class="sat-label" y="14">Gear</text>
+        </g>
+      </g>
+
+      <g id="copyChip" opacity="0">
+        <rect id="chipRect" x="170" y="40" width="80" height="30" rx="15" fill="url(#nb-violet)" filter="url(#nb-shadow)" />
+        <text id="chipText" x="210" y="40" text-anchor="middle" dominant-baseline="middle" font-size="10.5" font-weight="600" fill="#F5F3FF">Copied</text>
+      </g>
+    </g>
+  </svg>
+
+  <div id="ui">
+    <div id="idleLayer">
+      <div id="idleRow">
+        <div id="idleText">
+          <div id="idleTitle">Coucou</div>
+          <div id="idleSub">ready</div>
+        </div>
+        <button id="providerPill" class="provider" data-action="provider-cycle" title="Switch AI provider">
+          <span id="providerDot" class="dot"></span>
+          <span id="providerName">Provider</span>
+        </button>
+      </div>
+      <div id="bubble" class="bubble"></div>
+    </div>
+
+    <section id="panel" aria-hidden="true">
+      <header id="panelHead">
+        <div class="head-left">
+          <span id="headDot" class="dot"></span>
+          <span id="headProvider">Provider</span>
+          <span id="headStatus" class="tiny">ready</span>
+        </div>
+        <div class="head-right">
+          <button class="icon-btn" data-action="capture" title="Capture selection">⌖</button>
+          <button class="icon-btn" data-action="close" title="Close">✕</button>
+        </div>
+      </header>
+
+      <nav id="tabs">
+        <button class="tab active" data-tab="ai"><span>✦</span>AI</button>
+        <button class="tab" data-tab="files"><span>▤</span>Files</button>
+        <button class="tab" data-tab="clips"><span>❐</span>Clips</button>
+        <button class="tab" data-tab="media"><span>♪</span>Media</button>
+        <button class="tab" data-tab="settings"><span>⚙</span>Gear</button>
+      </nav>
+
+      <div id="panes">
+        <section class="pane active" data-pane="ai">
+          <div class="capture-row">
+            <span id="capturePreview" class="capture-preview">No selection captured</span>
+            <button class="mini" data-action="clear-selection">Clear</button>
+          </div>
+
+          <div class="provider-row" id="providerRow">
+            <button class="pchip" data-preset="freebuff">Freebuff</button>
+            <button class="pchip" data-preset="deepseek">DeepSeek</button>
+            <button class="pchip" data-preset="claude">Claude</button>
+            <button class="pchip" data-preset="openai">OpenAI</button>
+            <span class="spacer"></span>
+            <button class="mini" data-action="stop" id="stopBtn">Stop</button>
+          </div>
+
+          <div class="chip-row">
+            <button class="chip" data-action="quick" data-quick="summarize">Summarize</button>
+            <button class="chip" data-action="quick" data-quick="translate">Translate</button>
+            <button class="chip" data-action="quick" data-quick="explain">Explain code</button>
+          </div>
+
+          <form id="askForm" class="ask-row" autocomplete="off">
+            <input id="promptInput" type="text" placeholder="Ask anything…" spellcheck="false" />
+            <button type="submit" class="send" title="Send">↑</button>
+          </form>
+
+          <div class="response-wrap">
+            <div id="responseText" class="response">Select text and press Alt + Space, or ask below.</div>
+            <div class="response-tools">
+              <span id="aiStatus" class="tiny">Ready</span>
+              <button class="mini" data-action="copy-response">Copy</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="pane" data-pane="files">
+          <div class="pane-head">
+            <span id="filesSummary" class="tiny">No files held</span>
+            <div class="row">
+              <button class="mini" data-action="screenshot">Screenshot</button>
+              <button class="mini" data-action="files-clear">Clear</button>
+            </div>
+          </div>
+          <div id="filesList" class="list"></div>
+          <div class="drop-hint">Drag files from Explorer anywhere onto the bar.</div>
+        </section>
+
+        <section class="pane" data-pane="clips">
+          <div class="pane-head">
+            <span id="clipsSummary" class="tiny">Waiting for a copy</span>
+            <div class="row">
+              <button class="mini" data-action="toggle-clipboard">Pause</button>
+              <button class="mini" data-action="clips-clear">Clear</button>
+            </div>
+          </div>
+          <div id="clipsList" class="list"></div>
+        </section>
+
+        <section class="pane" data-pane="media">
+          <div class="media-track">
+            <div id="mediaTitle" class="media-title">Nothing playing</div>
+            <div id="mediaArtist" class="tiny">Start something in Spotify, Chrome or Groove</div>
+          </div>
+          <div class="transport">
+            <button class="transport-btn" data-action="prev" title="Previous">⏮</button>
+            <button class="transport-btn play" data-action="playpause" id="playBtn" title="Play or pause">▶</button>
+            <button class="transport-btn" data-action="next" title="Next">⏭</button>
+            <button class="mini" data-action="screenshot">Screenshot</button>
+          </div>
+          <div class="volume-block">
+            <div class="volume-top"><span class="tiny">System volume</span><span id="volumePct" class="tiny">50%</span></div>
+            <div id="volumeTrack" class="volume-track">
+              <div id="volumeFill" class="volume-fill"></div>
+              <div id="volumeKnob" class="volume-knob"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="pane" data-pane="settings">
+          <div class="settings-scroll">
+            <div class="field-label">Provider</div>
+            <div class="row tight">
+              <select id="profileSelect" class="input grow"></select>
+              <button class="mini" data-action="profile-activate">Use</button>
+              <button class="mini danger" data-action="profile-remove">Remove</button>
+            </div>
+            <div class="grid2">
+              <label class="field"><span>Name</span><input id="profName" class="input" /></label>
+              <label class="field"><span>Model</span><input id="profModel" class="input" /></label>
+            </div>
+            <label class="field"><span>Base URL</span><input id="profBase" class="input" /></label>
+            <div class="grid2">
+              <label class="field"><span>API key</span><input id="profKey" class="input" type="password" /></label>
+              <label class="field"><span>Protocol</span>
+                <select id="profKind" class="input">
+                  <option value="openai">OpenAI-compatible</option>
+                  <option value="anthropic">Anthropic</option>
+                </select>
+              </label>
+            </div>
+            <div class="row tight">
+              <button class="mini accent" data-action="profile-save">Save profile</button>
+              <button class="chip" data-action="profile-add" data-preset="freebuff">+ Freebuff</button>
+              <button class="chip" data-action="profile-add" data-preset="deepseek">+ DeepSeek</button>
+              <button class="chip" data-action="profile-add" data-preset="claude">+ Claude</button>
+              <button class="chip" data-action="profile-add" data-preset="openai">+ OpenAI</button>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="field-label">Notch appearance</div>
+            <div class="row tight">
+              <div class="seg" id="shapeSeg">
+                <button data-action="shape" data-shape="notch">Notch</button>
+                <button data-action="shape" data-shape="island">Pill</button>
+              </div>
+              <div class="seg" id="sizeSeg">
+                <button data-action="size" data-size="compact">S</button>
+                <button data-action="size" data-size="normal">M</button>
+                <button data-action="size" data-size="wide">L</button>
+              </div>
+            </div>
+            <div class="row tight">
+              <button class="chip" data-action="glass" id="glassBtn">Dark smoked glass</button>
+              <button class="chip" data-action="toggle-foley" id="foleyBtn">Foley on</button>
+              <button class="chip" data-action="toggle-clipboard" id="clipBtn">Clipboard on</button>
+              <button class="chip" data-action="toggle-mascot" id="mascotBtn">Coucou on</button>
+            </div>
+            <div class="field-label">Accent glow</div>
+            <div class="swatches" id="accentRow">
+              <button data-action="accent" data-accent="cyber" title="Cyber"></button>
+              <button data-action="accent" data-accent="amber" title="Amber"></button>
+              <button data-action="accent" data-accent="deepseek" title="DeepSeek"></button>
+              <button data-action="accent" data-accent="emerald" title="Emerald"></button>
+              <button data-action="accent" data-accent="stealth" title="Stealth"></button>
+            </div>
+            <label class="field"><span>Glass opacity <b id="opacityVal">92%</b></span>
+              <input id="opacityRange" type="range" min="35" max="100" value="92" />
+            </label>
+            <div class="field-label">Personality</div>
+            <div class="seg" id="personalitySeg">
+              <button data-action="personality" data-personality="calm">Calm</button>
+              <button data-action="personality" data-personality="playful">Playful</button>
+              <button data-action="personality" data-personality="chatty">Chatty</button>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="row between">
+              <span id="versionLabel" class="tiny">v1.0.0</span>
+              <div class="row tight">
+                <button class="mini" data-action="update-check">Check updates</button>
+                <button class="mini accent" data-action="update-install">Install</button>
+              </div>
+            </div>
+            <div id="updateStatus" class="tiny">Not checked yet</div>
+            <div class="row between">
+              <button class="mini" data-action="exit">Exit AuraBar</button>
+              <span class="tiny">Alt + Space · Esc</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <div id="updateToast" class="toast hidden">
+      <div class="toast-text">
+        <b id="toastTitle">Update available</b>
+        <span id="toastBody">A newer build is ready.</span>
+      </div>
+      <div class="row tight">
+        <button class="mini accent" data-action="update-install">Install</button>
+        <button class="mini" data-action="update-dismiss">Later</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

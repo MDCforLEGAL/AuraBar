@@ -10,7 +10,6 @@ using System.Windows.Media;
 using AuraBar.Core;
 using AuraBar.Models;
 using AuraBar.Services;
-using AuraBar.UI.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -37,14 +36,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         "Answer in plain text with short paragraphs or tight bullet points. " +
         "Never repeat the user's instructions back to them.";
 
-    private static readonly string[] ChattyBubbles =
-    {
-        "Hi! Drop files or press Alt + Space.",
-        "Coucou here. Need a summary?",
-        "I can hold files, remember clips and read code.",
-        "Alt + Space opens the workspace. I'll keep an eye out."
-    };
-
     private static readonly Brush SuccessBrush = Frozen(Color.FromRgb(0x5B, 0xE7, 0xA8));
     private static readonly Brush WarnBrush = Frozen(Color.FromRgb(0xF2, 0xB4, 0x5A));
 
@@ -54,11 +45,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly TextCaptureService _textCaptureService;
     private readonly ClipboardService _clipboardService;
     private readonly UpdateService _updateService;
-    private readonly Random _random = new();
 
     private CancellationTokenSource? _streamCancellation;
     private CancellationTokenSource? _updateCancellation;
-    private CancellationTokenSource? _bubbleCancellation;
     private UpdateInfo? _latestUpdate;
     private bool _initializing = true;
     private bool _suppressVolume;
@@ -123,15 +112,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private string _mascotPersonality = MascotPersonalities.Playful;
 
     [ObservableProperty]
-    private string _mascotBubble = string.Empty;
-
-    [ObservableProperty]
-    private bool _isBubbleVisible;
-
-    [ObservableProperty]
-    private MascotExpression _mascotMood = MascotExpression.Idle;
-
-    [ObservableProperty]
     private bool _isDraggingFiles;
 
     // ---- Appearance -------------------------------------------------------
@@ -159,6 +139,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _isNotchAttached = true;
+
+    [ObservableProperty]
+    private string _glassMode = GlassModes.Dark;
+
+    [ObservableProperty]
+    private bool _foleyEnabled = true;
 
     // ---- Media tools ------------------------------------------------------
 
@@ -222,6 +208,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         ClipboardHistoryEnabled = settings.ClipboardHistoryEnabled;
         CheckForUpdatesOnStartup = settings.CheckForUpdatesOnStartup;
         BackgroundOpacity = settings.BackgroundOpacity;
+        GlassMode = settings.GlassMode;
+        FoleyEnabled = settings.FoleyEnabled;
 
         LoadProfiles();
         RefreshShellVisuals();
@@ -540,7 +528,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
             IdleSubText = "Tap Coucou · drop a file";
         }
 
-        RefreshMascot();
     }
 
     [RelayCommand]
@@ -599,11 +586,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public void SetDraggingFiles(bool dragging)
     {
         IsDraggingFiles = dragging;
-
-        if (dragging)
-        {
-            IsBubbleVisible = false;
-        }
     }
 
     public void AddFiles(IEnumerable<string> paths)
@@ -698,7 +680,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(HasShelfFiles));
         OnPropertyChanged(nameof(ShelfSummary));
-        RefreshMascot();
     }
 
     // ---- Clipboard history ------------------------------------------------
@@ -972,8 +953,30 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         _settingsService.Current.MascotEnabled = value;
         Persist();
-        RefreshMascot();
         StatusMessage = value ? "Coucou is back" : "Mascot hidden";
+    }
+
+    partial void OnGlassModeChanged(string value)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        _settingsService.Current.GlassMode = value;
+        Persist();
+        StatusMessage = value == GlassModes.Light ? "Light quartz glass" : "Dark smoked glass";
+    }
+
+    partial void OnFoleyEnabledChanged(bool value)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        _settingsService.Current.FoleyEnabled = value;
+        Persist();
     }
 
     partial void OnMascotPersonalityChanged(string value)
@@ -1065,60 +1068,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         brush.Freeze();
         return brush;
     }
-
-    // ---- Mascot -----------------------------------------------------------
-
-    public void PetMascot() => _ = PetAsync();
-
-    private async Task PetAsync()
-    {
-        MascotBubble = MascotPersonality switch
-        {
-            MascotPersonalities.Calm => "Hello. Drop files or press Alt + Space.",
-            MascotPersonalities.Chatty => ChattyBubbles[_random.Next(ChattyBubbles.Length)],
-            _ => "Hi! Drop files or press Alt + Space."
-        };
-
-        IsBubbleVisible = true;
-        MascotMood = MascotExpression.Happy;
-
-        _bubbleCancellation?.Cancel();
-        _bubbleCancellation?.Dispose();
-        _bubbleCancellation = new CancellationTokenSource();
-        var token = _bubbleCancellation.Token;
-
-        try
-        {
-            await Task.Delay(1500, token);
-            RefreshMascot();
-            await Task.Delay(2600, token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        IsBubbleVisible = false;
-    }
-
-    private void RefreshMascot()
-    {
-        if (!MascotEnabled)
-        {
-            MascotMood = MascotExpression.Idle;
-            return;
-        }
-
-        MascotMood = IsDraggingFiles
-            ? MascotExpression.Dragging
-            : IsStreaming
-                ? MascotExpression.Streaming
-                : IsMediaAvailable && IsMediaPlaying
-                    ? MascotExpression.Listening
-                    : MascotExpression.Idle;
-    }
-
-    partial void OnIsDraggingFilesChanged(bool value) => RefreshMascot();
 
     // ---- Tabs -------------------------------------------------------------
 
@@ -1273,7 +1222,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(ActiveProviderDetail));
         OnPropertyChanged(nameof(ProviderStatusBrush));
-        RefreshMascot();
     }
 
     [RelayCommand]
@@ -1515,10 +1463,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _updateCancellation?.Cancel();
         _updateCancellation?.Dispose();
         _updateCancellation = null;
-
-        _bubbleCancellation?.Cancel();
-        _bubbleCancellation?.Dispose();
-        _bubbleCancellation = null;
 
         _mediaService.MediaChanged -= OnMediaChanged;
         _clipboardService.HistoryChanged -= OnClipboardHistoryChanged;

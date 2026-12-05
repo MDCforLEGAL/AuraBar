@@ -24,6 +24,21 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="wwwroot\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <!-- Embedded copy keeps the single-file release executable self-contained:
+       the WebView2 host extracts these into %LocalAppData%\AuraBar\web on launch. -->
+  <ItemGroup>
+    <EmbeddedResource Include="wwwroot\index.html" LogicalName="web/index.html" />
+    <EmbeddedResource Include="wwwroot\css\notch.css" LogicalName="web/css/notch.css" />
+    <EmbeddedResource Include="wwwroot\js\*.js" LogicalName="web/js/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

@@ -26,6 +26,7 @@ public sealed class SettingsService
     {
         AccentThemes.Cyber, AccentThemes.Amber, AccentThemes.DeepSeek, AccentThemes.Emerald, AccentThemes.Stealth
     };
+    private static readonly string[] ValidGlassModes = { GlassModes.Dark, GlassModes.Light };
     private static readonly string[] ValidPersonalities =
     {
         MascotPersonalities.Calm, MascotPersonalities.Playful, MascotPersonalities.Chatty
@@ -190,6 +191,11 @@ public sealed class SettingsService
         if (!ValidThemes.Contains(settings.AccentTheme))
         {
             settings.AccentTheme = AccentThemes.Cyber;
+        }
+
+        if (!ValidGlassModes.Contains(settings.GlassMode))
+        {
+            settings.GlassMode = GlassModes.Dark;
         }
 
         if (!ValidPersonalities.Contains(settings.MascotPersonality))

@@ -40,7 +40,7 @@ public partial class App : Application
             clipboardService,
             updateService);
 
-        var window = new MainWindow(viewModel);
+        var window = new MainWindow(viewModel, settingsService);
         MainWindow = window;
         window.Show();
 
