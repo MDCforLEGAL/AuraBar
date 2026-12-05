@@ -148,17 +148,27 @@ Settings are persisted as JSON and reloaded on start:
 
 ## Releases & auto-update
 
-Releases are built and published by GitHub Actions. Bump `<Version>` in `AuraBar.csproj`, commit it,
-then push a matching tag:
+Releases are built and published by GitHub Actions for every shipped change. Bump `<Version>` in
+`AuraBar.csproj`, add the matching section to [`CHANGELOG.md`](CHANGELOG.md), commit, then push a
+tag:
 
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.1.1
+git push origin v1.1.1
 ```
 
+Versioning is semantic and the release workflow enforces it:
+
+- **Patch release** (`1.1.1`, `1.1.2`, …) — fixes only. The changelog section lists `### Fixed`; a
+  `### Added` section is rejected so a bug-fix tag cannot ship features.
+- **Feature release** (`1.2.0`, `2.0.0`, …) — anything new or behaviour-changing, with `### Added` /
+  `### Changed` / `### Fixed` lists.
+
 [`.github/workflows/release.yml`](.github/workflows/release.yml) builds `AuraBar-win-x64.exe` on
-`windows-latest`, fails if the tag does not match the project version, and attaches the binary to an
-auto-generated GitHub Release. AuraBar reads `<Version>` at runtime, compares it with the latest
+`windows-latest`, fails if the tag does not match the project version, and publishes a GitHub Release
+titled `AuraBar vX.Y.Z — Feature release` or `AuraBar vX.Y.Z — Patch release`. The release notes are
+the matching `CHANGELOG.md` section (what was added, changed and fixed) followed by a compare link to
+the previous tag. AuraBar reads `<Version>` at runtime, compares it with the latest
 release tag, and offers a one-click update that downloads to `%TEMP%`, swaps the executable through a
 detached PowerShell helper and restarts the app. Checks never block startup and network, rate-limit
 and offline failures are reported in **Settings → Check for updates** instead of crashing.

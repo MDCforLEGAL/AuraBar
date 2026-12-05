@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up .NET 8
         uses: actions/setup-dotnet@v4
@@ -36,6 +38,77 @@ jobs:
           if ($version.Trim() -ne $tagVersion) {
             throw "Tag ${{ github.ref_name }} does not match <Version>$version</Version> in AuraBar.csproj."
           }
+
+      - name: Read release notes from CHANGELOG.md
+        id: notes
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v', 'V')
+
+          $lines = Get-Content -Path CHANGELOG.md
+          $header = "## [$version]"
+          $start = -1
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i].TrimStart().StartsWith($header)) { $start = $i; break }
+          }
+          if ($start -lt 0) { throw "CHANGELOG.md has no '$header' section for $version." }
+
+          $section = New-Object System.Collections.Generic.List[string]
+          for ($i = $start + 1; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '^##\s') { break }
+            $section.Add($lines[$i])
+          }
+          $notes = ($section -join "`n").Trim()
+          if ([string]::IsNullOrWhiteSpace($notes)) {
+            throw "The CHANGELOG.md section for $version is empty."
+          }
+
+          # A maintenance release is a patch bump (1.2.3 -> 1.2.4). It may only document fixes;
+          # new or changed behaviour belongs in a minor/major version and a feature release.
+          $parts = $version.Split('.')
+          $isPatch = ($parts.Length -ge 3) -and ([int]$parts[2] -gt 0)
+          if ($isPatch) {
+            if ($notes -match '(?m)^###\s+Added') {
+              throw "Patch release $version documents new features under '### Added'. Bump the minor version instead, or drop them from the section."
+            }
+            if ($notes -notmatch '(?m)^###\s+Fixed') {
+              throw "Patch release $version must list its fixes under '### Fixed'."
+            }
+            $kind = 'Patch release'
+            $kindNote = 'Fixes only — no new features in this release.'
+          }
+          else {
+            $kind = 'Feature release'
+            $kindNote = 'Contains new features or behaviour changes.'
+          }
+
+          $previous = git tag --list 'v*' --sort=-v:refname |
+            Where-Object { $_ -ne $tag } |
+            Select-Object -First 1
+          $compare = "https://github.com/${{ github.repository }}/compare/$previous...$tag"
+          if (-not $previous) {
+            $compare = "https://github.com/${{ github.repository }}/commits/$tag"
+          }
+
+          $body = @"
+          **$kind** — $kindNote
+
+          $notes
+
+          **Full changelog:** $compare
+          "@
+          $body = $body -replace "`r`n", "`n"
+          $title = "AuraBar $tag — $kind"
+
+          $delimiter = "EOF_" + [guid]::NewGuid().ToString("N")
+          "body<<$delimiter" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $body | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $delimiter | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "title=$title" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "kind=$kind" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          Write-Host "Publishing $title"
 
       - name: Publish win-x64 executable
         shell: pwsh
@@ -62,8 +135,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: AuraBar ${{ github.ref_name }}
-          generate_release_notes: true
+          name: ${{ steps.notes.outputs.title }}
+          body: ${{ steps.notes.outputs.body }}
+          generate_release_notes: false
           fail_on_unmatched_files: true
           files: publish/AuraBar-win-x64.exe
         env:
