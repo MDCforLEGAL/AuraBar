@@ -398,11 +398,12 @@ export function sparklesMarkup(accent, glintColor, count = 3) {
 }
 
 export function animateSparkles(nodes, tSincePop, originX, originY) {
+  // AuraBar hangs from the top of the screen, so glints settle downward into open space.
   const seeds = [
-    { dx: 14, dy: -22, delay: 0.0, drift: 6 },
-    { dx: 5, dy: -11, delay: 0.11, drift: -4 },
-    { dx: 23, dy: -14, delay: 0.20, drift: 7 },
-    { dx: -15, dy: -16, delay: 0.08, drift: -6 },
+    { dx: 14, dy: 22, delay: 0.0, drift: 6 },
+    { dx: 5, dy: 11, delay: 0.11, drift: -4 },
+    { dx: 23, dy: 14, delay: 0.20, drift: 7 },
+    { dx: -15, dy: 16, delay: 0.08, drift: -6 },
   ];
   nodes.forEach((el, i) => {
     const b = seeds[i % seeds.length];
@@ -411,9 +412,9 @@ export function animateSparkles(nodes, tSincePop, originX, originY) {
       el.setAttribute('opacity', '0');
       return;
     }
-    const rise = ease.outCubic(bt);
+    const fall = ease.outCubic(bt);
     const bx = originX + b.dx * 0.6 + Math.sin(bt * Math.PI * 1.6) * b.drift * 0.4;
-    const by = originY + b.dy * rise - rise * 14;
+    const by = originY + b.dy * fall + fall * 14;
     const sc = lerp(0.35, 1.06, ease.outBack(clamp(bt / 0.34), 1.6)) * (1 - seg(bt, 0.7, 1) * 0.35);
     const op = clamp(bt / 0.16) * (1 - seg(bt, 0.62, 1));
     el.setAttribute('transform', `translate(${bx.toFixed(2)}, ${by.toFixed(2)}) scale(${sc.toFixed(3)})`);

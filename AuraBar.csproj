@@ -14,7 +14,7 @@
     <Product>AuraBar</Product>
     <AssemblyTitle>AuraBar</AssemblyTitle>
     <Description>Ultra-lightweight AI-powered dynamic island for Windows 10/11.</Description>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Copyright>MIT Licensed</Copyright>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ServerGarbageCollection>false</ServerGarbageCollection>

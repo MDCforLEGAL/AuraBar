@@ -28,8 +28,8 @@ const PANEL = { w: 380, h: 234, cy: 132 };
 const TOPS = { notch: 9, island: 16 };
 
 const ACCENTS = {
-  cyber: '#5BE7FF',
-  amber: '#F2A65A',
+  cyber: '#8FB2FF',
+  amber: '#D9A169',
   deepseek: '#5B7CFA',
   emerald: '#3DDC97',
   stealth: '#C9CED8',
@@ -43,6 +43,11 @@ const SAT_OFFSETS = [
 ];
 
 const HOLD_SECONDS = 1.18;
+const QUICK_LABELS = {
+  summarize: 'Summarize the selection',
+  translate: 'Translate the selection',
+  explain: 'Explain the selected code',
+};
 
 // ---------------------------------------------------------------------------
 // DOM
@@ -62,11 +67,13 @@ const el = {
   accentWash: $('#accentWash'),
   eq: $('#eq'),
   mascot: $('#mascot'),
-  eyes: $('#eyesGroup'),
-  squint: $('#squintEyes'),
-  mouth: $('#mouth'),
+  neoEyes: $('#neoEyes'),
+  neoEyesSquint: $('#squintEyes'),
+  neoAura: $('#neoAura'),
+  neoRipple: $('#neoRipple'),
+  neoBody: $('#neoBody'),
   rings: $('#streamRings'),
-  pupils: $$('#mascot .pupil'),
+  chatNeo: $('#chatNeo'),
   copyChip: $('#copyChip'),
   chipRect: $('#chipRect'),
   chipText: $('#chipText'),
@@ -89,8 +96,11 @@ const el = {
   tabs: $$('#tabs .tab'),
   panes: $$('.pane'),
   capturePreview: $('#capturePreview'),
-  response: $('#responseText'),
-  aiStatus: $('#aiStatus'),
+  chatLog: $('#chatLog'),
+  chatSub: $('#chatSub'),
+  historyDrawer: $('#historyDrawer'),
+  historyList: $('#historyList'),
+  historyBtn: $('#historyBtn'),
   stopBtn: $('#stopBtn'),
   askForm: $('#askForm'),
   promptInput: $('#promptInput'),
@@ -134,7 +144,7 @@ const el = {
 // State
 // ---------------------------------------------------------------------------
 const DEFAULT_STATE = {
-  version: 'v1.0.0',
+  version: 'v1.2.0',
   status: 'Ready',
   ai: { streaming: false, response: '', captured: '', prompt: '' },
   media: { available: false, playing: false, title: 'Nothing playing', artist: '' },
@@ -190,15 +200,33 @@ let volumeDragging = false;
 let lastVolumeSent = 0;
 let lastVolumeValue = -1;
 
-const mascot = {
-  nextBlink: 2200,
+const neo = {
+  nextBlink: 2400,
   blinkUntil: 0,
-  squintUntil: 0,
-  lookX: 0,
-  lookY: 0,
+  petUntil: 0,
+  rippleAt: -10000,
   pointerX: 210,
-  pointerY: 40,
+  pointerY: 70,
 };
+
+// ---------------------------------------------------------------------------
+// Conversation state
+// ---------------------------------------------------------------------------
+const chat = {
+  id: null,
+  title: '',
+  provider: '',
+  messages: [],
+  sessions: [],
+  streamingIndex: -1,
+  awaiting: false,
+  started: false,
+  requestedAt: 0,
+  historyOpen: false,
+};
+
+const codeStore = new Map();
+let codeSeq = 0;
 
 let lastFrame = performance.now();
 let elapsed = 0;
@@ -225,6 +253,13 @@ webview?.addEventListener('message', (event) => {
     openPanel(data.payload?.tab || 'ai');
   } else if (data.type === 'collapse') {
     closePanel();
+  } else if (data.type === 'chats') {
+    chat.sessions = Array.isArray(data.payload?.sessions) ? data.payload.sessions : [];
+    renderHistory();
+  } else if (data.type === 'chat-saved') {
+    if (data.payload?.id && data.payload.id === chat.id && data.payload.title) {
+      chat.title = data.payload.title;
+    }
   }
 });
 
@@ -252,6 +287,164 @@ function sendResize() {
     height: expanded ? OPEN_WINDOW_H : IDLE_WINDOW_H,
     expanded,
   });
+}
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function clockLabel(iso) {
+  const date = iso ? new Date(iso) : new Date();
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function timeAgo(iso) {
+  const date = iso ? new Date(iso) : null;
+  if (!date || Number.isNaN(date.getTime())) {
+    return 'just now';
+  }
+
+  const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+
+  if (seconds < 45) return 'just now';
+  if (seconds < 3600) return Math.round(seconds / 60) + 'm ago';
+  if (seconds < 86400) return Math.round(seconds / 3600) + 'h ago';
+  if (seconds < 604800) return Math.round(seconds / 86400) + 'd ago';
+  return date.toLocaleDateString();
+}
+
+// ---------------------------------------------------------------------------
+// Markdown (no dependency: fenced code, lists, headings, inline formatting)
+// ---------------------------------------------------------------------------
+function inlineMarkdown(text) {
+  let out = esc(text);
+  out = out.replace(/`([^`]+)`/g, (_, code) => '<code>' + code + '</code>');
+  out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  out = out.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  out = out.replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>');
+  out = out.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,
+    '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+  return out;
+}
+
+function codeBlockHtml(block) {
+  return '<div class="code-block">' +
+    '<div class="code-head"><span>' + esc(block.lang) + '</span>' +
+    '<button type="button" class="code-copy" data-copy-code="' + block.token + '">Copy</button></div>' +
+    '<pre><code>' + esc(block.code) + '</code></pre></div>';
+}
+
+function markdownToHtml(source) {
+  const text = String(source ?? '');
+  if (!text) {
+    return '';
+  }
+
+  const blocks = [];
+
+  const store = (lang, code) => {
+    const token = 'CODEBLOCK' + (++codeSeq) + 'Z';
+    const body = code.replace(/\n$/, '');
+    codeStore.set(token, body);
+    if (codeStore.size > 400) {
+      const oldest = codeStore.keys().next().value;
+      if (oldest) {
+        codeStore.delete(oldest);
+      }
+    }
+    blocks.push({ token, lang: (lang || 'code').toLowerCase(), code: body });
+    return '\n' + token + '\n';
+  };
+
+  let working = text.replace(/```([a-zA-Z0-9+#._-]*)[ \t]*\n?([\s\S]*?)```/g,
+    (_, lang, code) => store(lang, code));
+
+  // While a reply is still streaming the closing fence may not exist yet.
+  working = working.replace(/```([a-zA-Z0-9+#._-]*)[ \t]*\n?([\s\S]*)$/,
+    (_, lang, code) => store(lang, code));
+
+  const lines = working.split('\n');
+  let html = '';
+  let list = null;
+  let paragraph = [];
+
+  const flushParagraph = () => {
+    if (paragraph.length) {
+      html += '<p>' + inlineMarkdown(paragraph.join(' ')) + '</p>';
+      paragraph = [];
+    }
+  };
+
+  const closeList = () => {
+    if (list) {
+      html += '</' + list + '>';
+      list = null;
+    }
+  };
+
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+
+    if (!trimmed) {
+      flushParagraph();
+      closeList();
+      continue;
+    }
+
+    const block = blocks.find((item) => item.token === trimmed);
+    if (block) {
+      flushParagraph();
+      closeList();
+      html += codeBlockHtml(block);
+      continue;
+    }
+
+    const heading = trimmed.match(/^#{1,4}\s+(.*)$/);
+    if (heading) {
+      flushParagraph();
+      closeList();
+      html += '<p><strong>' + inlineMarkdown(heading[1]) + '</strong></p>';
+      continue;
+    }
+
+    const bullet = trimmed.match(/^[-*•]\s+(.*)$/);
+    if (bullet) {
+      flushParagraph();
+      if (list !== 'ul') {
+        closeList();
+        html += '<ul>';
+        list = 'ul';
+      }
+      html += '<li>' + inlineMarkdown(bullet[1]) + '</li>';
+      continue;
+    }
+
+    const ordered = trimmed.match(/^\d+[.)]\s+(.*)$/);
+    if (ordered) {
+      flushParagraph();
+      if (list !== 'ol') {
+        closeList();
+        html += '<ol>';
+        list = 'ol';
+      }
+      html += '<li>' + inlineMarkdown(ordered[1]) + '</li>';
+      continue;
+    }
+
+    if (list) {
+      closeList();
+    }
+
+    paragraph.push(trimmed);
+  }
+
+  flushParagraph();
+  closeList();
+
+  return html || '<p></p>';
 }
 
 // ---------------------------------------------------------------------------
@@ -322,12 +515,12 @@ function syncProvider() {
 }
 
 function syncIdle() {
-  let title = 'Coucou';
+  let title = 'Neo';
   let sub = S.provider.configured ? S.provider.name + ' · ready' : 'add an API key';
 
   if (S.dragging) {
     title = 'Drop to shelve';
-    sub = 'release anywhere on the bar';
+    sub = S.dragging ? 'release anywhere on the bar' : sub;
   } else if (S.ai.streaming) {
     title = 'Thinking…';
     sub = 'with ' + S.provider.name;
@@ -337,39 +530,365 @@ function syncIdle() {
   } else if (S.ai.response) {
     title = 'Answer ready';
     sub = 'open the AI lens';
+  } else if (S.ai.captured) {
+    title = 'Selection held';
+    sub = 'pick a quick action';
   }
 
   el.idleTitle.textContent = title;
   el.idleSub.textContent = sub;
-  el.providerName.textContent = S.provider.name || 'Provider';
+}
+
+// ---------------------------------------------------------------------------
+// Chat workspace
+// ---------------------------------------------------------------------------
+function autoTitle() {
+  const first = chat.messages.find((message) => message.role === 'user' && message.content.trim());
+  const base = first ? first.content.replace(/\s+/g, ' ').trim() : '';
+  if (!base) {
+    return 'New chat';
+  }
+  return base.length > 48 ? base.slice(0, 48).trimEnd() + '…' : base;
+}
+
+function currentTurns(includeStreaming = false) {
+  return chat.messages
+    .filter((message) => message.content && (includeStreaming || !message.streaming))
+    .map((message) => ({
+      role: message.role === 'assistant' ? 'assistant' : 'user',
+      content: message.content,
+      at: message.at,
+    }));
+}
+
+function saveChat() {
+  if (!chat.messages.some((message) => message.content && !message.streaming)) {
+    return;
+  }
+
+  if (!chat.title) {
+    chat.title = autoTitle();
+  }
+
+  if (!chat.id) {
+    // The web layer owns the id so a save that races a new chat cannot claim it.
+    chat.id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  chat.provider = S.provider.name || '';
+
+  post('chat-save', {
+    id: chat.id,
+    title: chat.title,
+    provider: chat.provider,
+    messages: currentTurns(),
+  });
+}
+
+function scrollChat(force = false) {
+  if (!el.chatLog) {
+    return;
+  }
+
+  const distance = el.chatLog.scrollHeight - el.chatLog.scrollTop - el.chatLog.clientHeight;
+
+  if (force || distance < 40) {
+    el.chatLog.scrollTop = el.chatLog.scrollHeight;
+  }
+}
+
+function messageMarkup(message, index) {
+  if (message.role === 'user') {
+    return '<div class="msg user" data-index="' + index + '">' +
+      '<div class="bubble">' + esc(message.content) + '</div></div>';
+  }
+
+  const streaming = message.streaming === true;
+  const body = streaming && !message.content
+    ? '<div class="typing"><i></i><i></i><i></i></div>'
+    : markdownToHtml(message.content || '');
+
+  return '<div class="msg assistant" data-index="' + index + '"' + (streaming ? ' data-streaming="1"' : '') + '>' +
+    '<div class="bubble">' + body + '</div>' +
+    '<div class="msg-meta"><span>' + esc(clockLabel(message.at)) + '</span>' +
+    '<div class="msg-actions">' +
+    '<button type="button" class="mini" data-action="copy-message" data-index="' + index + '">Copy</button>' +
+    '</div></div></div>';
+}
+
+function renderChat() {
+  if (!el.chatLog) {
+    return;
+  }
+
+  if (!chat.messages.length) {
+    el.chatLog.innerHTML = '<div class="chat-empty"><b>Hi, I\'m Neo.</b>' +
+      'Ask anything, paste code, or capture a selection with Alt + Space.</div>';
+    return;
+  }
+
+  el.chatLog.innerHTML = chat.messages.map((message, index) => messageMarkup(message, index)).join('');
+  scrollChat();
+}
+
+function updateStreamingMessage(index, text) {
+  const bubble = el.chatLog?.querySelector('.msg[data-index="' + index + '"] .bubble');
+  if (!bubble) {
+    return;
+  }
+
+  const distance = el.chatLog.scrollHeight - el.chatLog.scrollTop - el.chatLog.clientHeight;
+  bubble.innerHTML = text ? markdownToHtml(text) : '<div class="typing"><i></i><i></i><i></i></div>';
+
+  if (distance < 48) {
+    el.chatLog.scrollTop = el.chatLog.scrollHeight;
+  }
+}
+
+function newChat(options = {}) {
+  if (S.ai.streaming) {
+    post('stop');
+  }
+
+  chat.id = null;
+  chat.title = '';
+  chat.provider = '';
+  chat.messages = [];
+  chat.streamingIndex = -1;
+  chat.awaiting = false;
+  chat.started = false;
+
+  closeHistory();
+  renderChat();
+
+  if (!options.silent && el.promptInput) {
+    el.promptInput.focus();
+  }
+}
+
+function appendUserMessage(text) {
+  chat.messages.push({
+    role: 'user',
+    content: String(text ?? '').trim(),
+    at: nowIso(),
+  });
+}
+
+function startReply(action, payload) {
+  chat.awaiting = true;
+  chat.started = false;
+  chat.requestedAt = performance.now();
+  chat.streamingIndex = chat.messages.length;
+
+  chat.messages.push({
+    role: 'assistant',
+    content: '',
+    at: nowIso(),
+    streaming: true,
+  });
+
+  renderChat();
+  scrollChat(true);
+
+  if (action === 'ask') {
+    post('ask', payload);
+  } else if (action) {
+    post(action, payload);
+  }
+}
+
+function finalizeReply(fallback = '') {
+  if (!chat.awaiting) {
+    return;
+  }
+
+  const hadStream = chat.started;
+  chat.awaiting = false;
+  chat.started = false;
+
+  const index = chat.streamingIndex;
+  chat.streamingIndex = -1;
+
+  const message = index >= 0 ? chat.messages[index] : null;
+
+  if (message) {
+    message.streaming = false;
+
+    const text = hadStream ? String(S.ai.response || '').trim() : '';
+    message.content = text || fallback || 'Neo did not answer. Check the provider in Gear.';
+  }
+
+  renderChat();
+  scrollChat(true);
+  saveChat();
 }
 
 function syncAi(previous) {
-  const captured = (S.ai.captured || '').trim();
-  el.capturePreview.textContent = captured ? captured.replace(/\s+/g, ' ').slice(0, 110) : 'No selection captured';
-  el.capturePreview.classList.toggle('has', Boolean(captured));
+  const captured = String(S.ai.captured || '').trim();
 
-  if (el.response.textContent !== S.ai.response && document.activeElement !== el.response) {
-    const atBottom = el.response.scrollTop + el.response.clientHeight >= el.response.scrollHeight - 24;
-    el.response.textContent = S.ai.response || 'Select text and press Alt + Space, or ask below.';
-    if (S.ai.streaming || atBottom) {
-      el.response.scrollTop = el.response.scrollHeight;
+  if (el.capturePreview) {
+    if (captured) {
+      el.capturePreview.textContent = captured.replace(/\s+/g, ' ').slice(0, 80);
+      el.capturePreview.classList.remove('hidden');
+      el.capturePreview.classList.add('has');
+    } else {
+      el.capturePreview.classList.add('hidden');
+      el.capturePreview.classList.remove('has');
     }
   }
 
-  el.response.classList.toggle('streaming', S.ai.streaming === true);
-  el.aiStatus.textContent = S.status || (S.ai.streaming ? 'Streaming…' : 'Ready');
-  el.stopBtn.style.opacity = S.ai.streaming ? '1' : '0.5';
+  const streaming = S.ai.streaming === true;
 
-  if (S.ai.streaming && !previous.ai.streaming) {
+  if (streaming && chat.awaiting) {
+    chat.started = true;
+  }
+
+  if (streaming && chat.streamingIndex >= 0) {
+    const message = chat.messages[chat.streamingIndex];
+
+    if (message && message.content !== S.ai.response) {
+      message.content = S.ai.response || '';
+      updateStreamingMessage(chat.streamingIndex, message.content);
+    }
+  }
+
+  if (chat.awaiting && chat.started && previous.ai.streaming === true && !streaming) {
+    finalizeReply();
+  }
+
+  if (el.chatSub) {
+    el.chatSub.textContent = streaming
+      ? (S.status || 'thinking…')
+      : (S.provider.configured ? S.provider.name + ' · ready' : 'add an API key');
+  }
+
+  el.stopBtn.style.opacity = streaming ? '1' : '0.45';
+
+  if (streaming && !previous.ai.streaming) {
     foley.pop(620, 0.1, 0.04);
   }
 
-  if (!S.ai.streaming && previous.ai.streaming) {
+  if (!streaming && previous.ai.streaming) {
     foley.chime(587.33);
   }
 }
 
+// ---------------------------------------------------------------------------
+// History drawer
+// ---------------------------------------------------------------------------
+function renderHistory() {
+  if (!el.historyList) {
+    return;
+  }
+
+  if (!chat.sessions.length) {
+    el.historyList.innerHTML = '<div class="empty">No saved chats yet.<br>Replies are stored automatically.</div>';
+    return;
+  }
+
+  el.historyList.innerHTML = chat.sessions.map((session, index) => {
+    const count = Array.isArray(session.messages) ? session.messages.length : 0;
+    return '<div class="history-item' + (session.id === chat.id ? ' active' : '') + '" data-chat="' + index + '" role="button" tabindex="0">' +
+      '<div class="history-item-body">' +
+      '<span class="history-title">' + esc(session.title || 'Untitled chat') + '</span>' +
+      '<span class="history-meta">' + esc(session.provider || 'AI') + ' · ' + esc(timeAgo(session.updatedAt)) + ' · ' + count + ' msg</span>' +
+      '</div>' +
+      '<button type="button" class="mini danger hold-btn" data-hold="chat" data-index="' + index + '"><span>Hold ✕</span></button>' +
+      '</div>';
+  }).join('');
+}
+
+function toggleHistory() {
+  chat.historyOpen = !chat.historyOpen;
+  el.historyDrawer.classList.toggle('open', chat.historyOpen);
+  el.historyDrawer.setAttribute('aria-hidden', chat.historyOpen ? 'false' : 'true');
+  el.historyBtn.classList.toggle('active', chat.historyOpen);
+
+  if (chat.historyOpen) {
+    renderHistory();
+    post('chats');
+    foley.click(1500, 0.025);
+  }
+}
+
+function closeHistory() {
+  if (!chat.historyOpen) {
+    return;
+  }
+
+  chat.historyOpen = false;
+  el.historyDrawer.classList.remove('open');
+  el.historyDrawer.setAttribute('aria-hidden', 'true');
+  el.historyBtn.classList.remove('active');
+}
+
+function openSession(index) {
+  const session = chat.sessions[index];
+  if (!session) {
+    return;
+  }
+
+  if (S.ai.streaming) {
+    post('stop');
+  }
+
+  chat.id = session.id;
+  chat.title = session.title || autoTitle();
+  chat.provider = session.provider || '';
+  chat.messages = (session.messages || []).map((message) => ({
+    role: message.role === 'assistant' ? 'assistant' : 'user',
+    content: message.content || '',
+    at: message.at || nowIso(),
+    streaming: false,
+  }));
+  chat.streamingIndex = -1;
+  chat.awaiting = false;
+  chat.started = false;
+
+  closeHistory();
+  renderChat();
+  scrollChat(true);
+  foley.pop(520, 0.08, 0.04);
+}
+
+function deleteSession(index) {
+  const session = chat.sessions[index];
+  if (!session) {
+    return;
+  }
+
+  post('chat-delete', { id: session.id });
+
+  if (chat.id === session.id) {
+    newChat({ silent: true });
+  } else {
+    chat.sessions = chat.sessions.filter((item) => item.id !== session.id);
+    renderHistory();
+  }
+
+  triggerCopy(null, {}, 'Deleted');
+  showBubble('Chat removed');
+}
+
+function quickAction(kind) {
+  const label = QUICK_LABELS[kind] || 'Ask Neo';
+
+  if (S.ai.streaming) {
+    post('stop');
+  }
+
+  if (chat.awaiting) {
+    finalizeReply();
+  }
+
+  appendUserMessage(label);
+  startReply('quick', { action: kind });
+  selectTab('ai', true);
+}
+
+// ---------------------------------------------------------------------------
+// Files, clips and settings rendering
+// ---------------------------------------------------------------------------
 function syncFiles(previous) {
   el.filesSummary.textContent = S.files.length === 0
     ? 'No files held'
@@ -444,19 +963,14 @@ function applyAppearance(appearance) {
   const light = appearance.glass === 'light';
 
   document.documentElement.style.setProperty('--accent', accent);
-  document.documentElement.style.setProperty('--accent-soft', hexToRgba(accent, 0.3));
+  document.documentElement.style.setProperty('--accent-soft', hexToRgba(accent, 0.26));
 
   el.body.classList.toggle('light', light);
 
   el.bodyPath.setAttribute('fill', light ? 'url(#nb-body-light)' : 'url(#nb-body-dark)');
-  el.bodyPath.setAttribute('opacity', String(0.55 + (appearance.opacity ?? 0.92) * 0.45));
+  el.bodyPath.setAttribute('opacity', String(0.62 + (appearance.opacity ?? 0.92) * 0.38));
   el.crown.setAttribute('fill', light ? 'url(#nb-crown-light)' : 'url(#nb-crown-dark)');
   el.bevel.setAttribute('stroke', light ? 'url(#nb-specular-light)' : 'url(#nb-specular-dark)');
-
-  const mascotBody = $('#mascotBodyPath');
-  if (mascotBody) {
-    mascotBody.setAttribute('fill', light ? 'url(#nb-mascot-body-light)' : 'url(#nb-mascot-body)');
-  }
 
   const stopA = $('#accentStopA');
   const stopB = $('#accentStopB');
@@ -467,7 +981,7 @@ function applyAppearance(appearance) {
     bar.setAttribute('fill', accent);
   }
 
-  const { notch, size, cy } = idleGeometry();
+  const { size, cy } = idleGeometry();
   const pillX = 210 - size.w / 2;
 
   el.app.style.setProperty('--pill-x', pillX + 'px');
@@ -480,7 +994,6 @@ function applyAppearance(appearance) {
   motion.y.target = expanded ? PANEL.cy : cy;
   motion.morph.target = expanded ? 1 : 0;
 
-  el.shapeSeg.classList.toggle('active', false);
   for (const button of $$('#shapeSeg button')) {
     button.classList.toggle('active', button.dataset.shape === appearance.shape);
   }
@@ -494,12 +1007,12 @@ function applyAppearance(appearance) {
     button.classList.toggle('active', button.dataset.accent === appearance.accent);
   }
 
-  el.glassBtn.textContent = light ? 'Light quartz glass' : 'Dark smoked glass';
+  el.glassBtn.textContent = light ? 'Light glass' : 'OLED black glass';
   el.foleyBtn.textContent = appearance.foley ? 'Foley on' : 'Foley off';
   el.foleyBtn.classList.toggle('on', appearance.foley);
   el.clipBtn.textContent = S.clipboardEnabled ? 'Clipboard on' : 'Clipboard off';
   el.clipBtn.classList.toggle('on', S.clipboardEnabled);
-  el.mascotBtn.textContent = appearance.mascot ? 'Coucou on' : 'Coucou off';
+  el.mascotBtn.textContent = appearance.mascot ? 'Neo on' : 'Neo off';
   el.mascotBtn.classList.toggle('on', appearance.mascot);
 
   const opacity = Math.round((appearance.opacity ?? 0.92) * 100);
@@ -511,7 +1024,6 @@ function applyAppearance(appearance) {
 
   const idleKey = `${size.w}x${size.h}x${appearance.shape}`;
   if (!expanded && idleKey !== lastIdleKey) {
-    // Keep the native window in sync with compact/wide idle shapes.
     lastIdleKey = idleKey;
     sendResize();
   }
@@ -554,6 +1066,7 @@ function closePanel() {
   expanded = false;
   document.body.classList.remove('open');
   el.panel.setAttribute('aria-hidden', 'true');
+  closeHistory();
 
   const { size, cy } = idleGeometry();
   motion.w.target = size.w;
@@ -586,6 +1099,10 @@ function selectTab(tab, notify = true) {
     syncSettingsUi();
   }
 
+  if (tab !== 'ai') {
+    closeHistory();
+  }
+
   if (tab === 'ai' && expanded) {
     requestAnimationFrame(() => el.promptInput.focus());
   }
@@ -606,9 +1123,6 @@ function showBubble(text) {
   showBubble._timer = setTimeout(hideBubble, 3000);
 }
 
-// ---------------------------------------------------------------------------
-// Rendering: files and clipboard
-// ---------------------------------------------------------------------------
 function renderFiles() {
   if (S.files.length === 0) {
     el.filesList.innerHTML = '<div class="empty">Nothing on the shelf yet.<br>Drag files from Explorer onto the bar.</div>';
@@ -649,9 +1163,6 @@ function renderClips() {
     </div>`).join('');
 }
 
-// ---------------------------------------------------------------------------
-// Settings
-// ---------------------------------------------------------------------------
 function selectedProfile() {
   const id = el.profileSelect.value || S.provider.id;
   return S.profiles.find((profile) => profile.id === id) || S.profiles[0] || null;
@@ -732,9 +1243,6 @@ function syncSettingsUi() {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Appearance changes
-// ---------------------------------------------------------------------------
 function patchAppearance(patch) {
   const appearance = { ...S.appearance, ...patch };
   S.appearance = appearance;
@@ -838,6 +1346,9 @@ function completeHold() {
   } else if (kind === 'clip' && S.clips[index]) {
     removed = S.clips[index];
     post('clips-remove', { text: removed.text });
+  } else if (kind === 'chat' && chat.sessions[index]) {
+    deleteSession(index);
+    return;
   }
 
   if (removed) {
@@ -895,7 +1406,7 @@ function frame(now) {
   const morph = clamp(motion.morph.step(dt));
   const bloom = clamp(motion.bloom.step(dt));
   const over = motion.over.step(dt);
-  const bounceY = clamp(bounce.step(dt), -7, 7);
+  const bounceY = clamp(bounce.step(dt), -8, 8);
 
   const { notch, size, cy: idleCy } = idleGeometry();
   const mEase = ease.inOutCubic(morph);
@@ -940,8 +1451,7 @@ function frame(now) {
     }
 
     if (pulseAmount > 0.01) {
-      // voice.js breathing: a small inaudible pulse orb smin-ed into the body,
-      // so the glass swells with the music instead of sprouting a bubble.
+      // Breathing orb that swells with the media session instead of sprouting a bubble.
       d = smin(d,
         sdCircle(px, py, 210 + Math.sin(elapsed * 0.9) * 38, y + h / 2 - 8, 8 + pulseAmount * 2),
         28);
@@ -984,16 +1494,25 @@ function frame(now) {
 
   el.satLayer.style.display = satelliteVisible ? '' : 'none';
 
-  // Mascot -----------------------------------------------------------------
+  // Neo --------------------------------------------------------------------
   const mascotX = 210 - size.w / 2 + 30;
-  const mascotY = idleCy + bounceY;
+  const breathe = Math.sin(elapsed * 1.65) * 1.15 + Math.sin(elapsed * 0.72) * 0.45;
+  const mascotY = idleCy + bounceY + (expanded ? 0 : breathe);
   const mascotVisible = S.appearance.mascot && morph < 0.35;
 
-  el.mascot.setAttribute('transform', `translate(${mascotX.toFixed(2)},${mascotY.toFixed(2)})`);
+  const petScale = clamp(1 + bounceY * 0.012, 0.94, 1.08);
+
+  el.mascot.setAttribute('transform',
+    `translate(${mascotX.toFixed(2)},${mascotY.toFixed(2)}) scale(${petScale.toFixed(3)})`);
   el.mascot.style.opacity = mascotVisible ? '1' : '0';
   el.mascot.style.pointerEvents = mascotVisible ? 'auto' : 'none';
 
-  animateMascot(now, mascotX, mascotY);
+  animateNeo(now, mascotX, mascotY);
+
+  if (chat.awaiting && !chat.started && now - chat.requestedAt > 2600) {
+    const reason = S.status && S.status !== 'Ready' ? S.status : 'No answer came back from the provider.';
+    finalizeReply(reason);
+  }
 
   // Equalizer filaments ----------------------------------------------------
   renderEqualizer(playing && !expanded, y, h, bloom);
@@ -1018,6 +1537,7 @@ function frame(now) {
   // Hold-to-delete flood ---------------------------------------------------
   if (holdFx.active) {
     holdFx.t += dt;
+
     const progress = clamp(holdFx.t / HOLD_SECONDS);
 
     if (holdFx.button) {
@@ -1052,7 +1572,7 @@ function frame(now) {
     el.rubyEdge.setAttribute('opacity', '0');
   }
 
-  // Copy mitosis -----------------------------------------------------------
+  // Liquid copy: the chip now stretches DOWN from the bottom ridge ---------
   if (copyFx.active) {
     copyFx.t += dt;
     const cycle = copyFx.t;
@@ -1063,8 +1583,8 @@ function frame(now) {
       el.chipText.textContent = 'Copied';
     } else {
       copyFx.rise = ease.outCubic(clamp(cycle / 0.5));
-      const start = y - h / 2 + 6;
-      copyFx.y = Math.max(24, start - copyFx.rise * 48);
+      const start = y + h / 2 - 4;
+      copyFx.y = Math.min(250, start + copyFx.rise * 52);
 
       const alpha = cycle < 0.12 ? cycle / 0.12 : clamp(1 - (cycle - 1.05) / 0.4);
       const width = copyFx.label === 'Deleted' ? 88 : 80;
@@ -1081,60 +1601,96 @@ function frame(now) {
   }
 
   // Accent wash follows the idle/panel glow --------------------------------
-  el.accentWash.setAttribute('opacity', expanded ? '0.5' : '0.62');
+  el.accentWash.setAttribute('opacity', expanded ? '0.38' : '0.5');
 
   requestAnimationFrame(frame);
 }
 
 // ---------------------------------------------------------------------------
-// Mascot animation
+// Neo animation (SVG companion + chat header orb)
 // ---------------------------------------------------------------------------
-function animateMascot(now, mascotX, mascotY) {
-  const squinting = now < mascot.squintUntil;
-  const blinking = now < mascot.blinkUntil;
+function animateNeo(now, mascotX, mascotY) {
+  const thinking = S.ai.streaming === true;
+  const dragging = S.dragging === true;
+  const petting = now < neo.petUntil;
+  const blinking = now < neo.blinkUntil;
 
-  if (now > mascot.nextBlink) {
-    mascot.blinkUntil = now + 150;
-    mascot.nextBlink = now + 2800 + Math.random() * 3800;
+  if (now > neo.nextBlink) {
+    neo.blinkUntil = now + 130;
+    neo.nextBlink = now + 2500 + Math.random() * 3800;
   }
 
-  el.eyes.setAttribute('opacity', squinting ? '0' : '1');
-  el.squint.setAttribute('opacity', squinting ? '1' : '0');
+  const dx = clamp((neo.pointerX - mascotX) / 80, -1, 1);
+  const dy = clamp((neo.pointerY - mascotY) / 80, -1, 1);
 
-  const blinkScale = blinking ? 0.12 : 1;
-  el.eyes.setAttribute('transform', blinking ? `translate(0,1) scale(1,${blinkScale})` : 'scale(1,1)');
+  let lookX = dx * 1.5;
+  let lookY = dy * 1.15;
+  let widen = 1;
+  let tilt = dx * 4;
 
-  const dx = clamp((mascot.pointerX - mascotX) / 90, -1, 1);
-  const dy = clamp((mascot.pointerY - mascotY) / 90, -1, 1);
-
-  const wide = S.dragging ? 1.25 : 1;
-  const eyeScale = (S.ai.streaming ? 0.94 : 1) * wide;
-
-  for (const pupil of el.pupils) {
-    const base = Number(pupil.dataset.base || 0);
-    pupil.setAttribute('cx', (base + dx * 1.5).toFixed(2));
-    pupil.setAttribute('cy', (dy * 1.5).toFixed(2));
-    pupil.setAttribute('r', S.dragging ? '1.35' : '1.7');
+  if (dragging) {
+    lookX = dx * 2.7;
+    lookY = dy * 2.0;
+    widen = 1.14;
+    tilt = dx * 9;
   }
 
-  for (const eye of $$('#eyesGroup .eye')) {
-    eye.setAttribute('transform', `scale(${eyeScale.toFixed(3)})`);
+  if (thinking) {
+    widen = 1.02 + Math.sin(now * 0.012) * 0.06;
+    lookY += Math.sin(now * 0.005) * 0.8;
+    tilt += Math.sin(now * 0.0022) * 5;
   }
 
-  el.mouth.setAttribute('d', squinting ? 'M-3 8 q3 1 6 0' : 'M-3 7 q3 2.6 6 0');
+  let blinkScale = blinking ? 0.1 : 1;
 
-  if (S.ai.streaming) {
-    el.rings.setAttribute('opacity', '0.9');
-    el.rings.setAttribute('transform', `rotate(${(now * 0.06) % 360})`);
+  if (petting) {
+    blinkScale = 1;
+  }
+
+  el.neoEyes.setAttribute('opacity', petting ? '0' : '1');
+  el.neoEyesSquint.setAttribute('opacity', petting ? '1' : '0');
+  el.neoEyes.setAttribute('transform',
+    `translate(${lookX.toFixed(2)},${lookY.toFixed(2)}) rotate(${tilt.toFixed(2)}) ` +
+    `scale(1,${(blinkScale * widen).toFixed(3)})`);
+
+  // Ripple glow when Neo is petted.
+  const rippleP = clamp((now - neo.rippleAt) / 700);
+  if (rippleP > 0 && rippleP < 1) {
+    el.neoRipple.setAttribute('opacity', (0.55 * (1 - rippleP)).toFixed(3));
+    el.neoRipple.setAttribute('r', (14.4 + rippleP * 20).toFixed(2));
   } else {
+    el.neoRipple.setAttribute('opacity', '0');
+  }
+
+  if (thinking) {
+    el.neoAura.setAttribute('opacity', (0.4 + 0.22 * Math.sin(now * 0.0055)).toFixed(3));
+    el.rings.setAttribute('opacity', '0.85');
+    el.rings.setAttribute('transform', `rotate(${((now * 0.05) % 360).toFixed(1)})`);
+  } else if (petting) {
+    el.neoAura.setAttribute('opacity', (0.35 * (1 - rippleP)).toFixed(3));
+    el.rings.setAttribute('opacity', '0');
+  } else {
+    el.neoAura.setAttribute('opacity', dragging ? '0.3' : '0');
     el.rings.setAttribute('opacity', '0');
   }
 
-  if (S.dragging) {
-    el.mascot.style.filter = 'drop-shadow(0 0 8px ' + (ACCENTS[S.appearance.accent] || ACCENTS.cyber) + ')';
-  } else {
-    el.mascot.style.filter = '';
+  el.neoBody.style.filter = thinking
+    ? 'drop-shadow(0 0 6px rgba(96, 165, 250, 0.55))'
+    : '';
+
+  updateChatNeo(thinking, petting, blinking, dragging);
+}
+
+function updateChatNeo(thinking, petting, blinking, dragging) {
+  const orb = el.chatNeo;
+  if (!orb) {
+    return;
   }
+
+  orb.classList.toggle('thinking', thinking);
+  orb.classList.toggle('blink', blinking && !thinking);
+  orb.classList.toggle('bounce', petting);
+  orb.classList.toggle('tilted', dragging);
 }
 
 // ---------------------------------------------------------------------------
@@ -1186,8 +1742,8 @@ function renderEqualizer(visible, y, h, bloom) {
 // UI events
 // ---------------------------------------------------------------------------
 document.addEventListener('pointermove', (event) => {
-  mascot.pointerX = event.clientX;
-  mascot.pointerY = event.clientY;
+  neo.pointerX = event.clientX;
+  neo.pointerY = event.clientY;
 });
 
 el.app.addEventListener('pointerenter', () => {
@@ -1203,22 +1759,27 @@ el.app.addEventListener('pointerleave', () => {
   }
 });
 
-el.mascot.addEventListener('click', () => {
+function petNeo() {
   const lines = {
     calm: 'Hello. Drop files or press Alt + Space.',
-    playful: 'Coucou! Need a summary, or shall I hold some files?',
-    chatty: 'Hi! I keep files, remember clips and read code. Try me.',
+    playful: 'Coucou! Ask me anything, or shall I hold some files?',
+    chatty: 'Hi! I read code, remember clips and keep every chat.',
   };
 
   if (!expanded) {
     bloomWanted = true;
   }
 
-  mascot.squintUntil = performance.now() + 850;
+  neo.petUntil = performance.now() + 800;
+  neo.rippleAt = performance.now();
   bounce.bump(-95);
   showBubble(lines[S.appearance.personality] || lines.playful);
   foley.pop(560, 0.09, 0.05);
-});
+}
+
+el.mascot.addEventListener('click', petNeo);
+
+el.chatNeo?.addEventListener('click', petNeo);
 
 for (const sat of el.sats) {
   sat.addEventListener('click', (event) => {
@@ -1236,14 +1797,24 @@ for (const tab of el.tabs) {
 
 el.askForm.addEventListener('submit', (event) => {
   event.preventDefault();
+
   const prompt = el.promptInput.value.trim();
   if (!prompt) {
     foley.click(900, 0.02);
     return;
   }
 
-  post('ask', { prompt });
+  if (chat.awaiting) {
+    finalizeReply();
+  }
+
+  const captured = String(S.ai.captured || '').trim();
+  const history = currentTurns();
+
+  appendUserMessage(prompt);
   el.promptInput.value = '';
+
+  startReply('ask', { prompt, text: captured, history });
   foley.pop(700, 0.08, 0.04);
 });
 
@@ -1297,6 +1868,43 @@ window.addEventListener('pointerup', () => {
     motion.over.target = 0;
     lastVolumeValue = -1;
     foley.click(1400, 0.03);
+  }
+});
+
+// History drawer -----------------------------------------------------------
+el.historyList?.addEventListener('click', (event) => {
+  if (event.target.closest('[data-hold]')) {
+    return;
+  }
+
+  const row = event.target.closest('[data-chat]');
+  if (row) {
+    openSession(Number(row.dataset.chat));
+  }
+});
+
+el.historyList?.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') {
+    return;
+  }
+
+  const row = event.target.closest('[data-chat]');
+  if (row) {
+    event.preventDefault();
+    openSession(Number(row.dataset.chat));
+  }
+});
+
+// Copy buttons inside AI replies -------------------------------------------
+el.chatLog?.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-copy-code]');
+  if (!button) {
+    return;
+  }
+
+  const code = codeStore.get(button.dataset.copyCode);
+  if (typeof code === 'string') {
+    triggerCopy('copy', { text: code }, 'Copied');
   }
 });
 
@@ -1372,15 +1980,33 @@ document.addEventListener('click', (event) => {
       post('stop');
       break;
 
+    case 'copy-message':
+      if (chat.messages[index]?.content) {
+        triggerCopy('copy', { text: chat.messages[index].content });
+      }
+      break;
+
     case 'copy-response':
-      if (S.ai.response) {
-        triggerCopy('copy', { text: S.ai.response });
+      if (chat.messages.length) {
+        const last = [...chat.messages].reverse().find((message) =>
+          message.role === 'assistant' && message.content);
+        if (last) {
+          triggerCopy('copy', { text: last.content });
+        }
       }
       break;
 
     case 'quick':
-      post('quick', { action: target.dataset.quick });
-      foley.pop(720, 0.07, 0.035);
+      quickAction(target.dataset.quick || 'summarize');
+      break;
+
+    case 'chat-new':
+      newChat();
+      foley.click(1500, 0.03);
+      break;
+
+    case 'chat-history':
+      toggleHistory();
       break;
 
     case 'screenshot':
@@ -1402,6 +2028,8 @@ document.addEventListener('click', (event) => {
     case 'files-ask':
       if (S.files[index]) {
         post('files-ask', { path: S.files[index].path });
+        appendUserMessage('Ask about ' + S.files[index].name);
+        startReply(null);
         selectTab('ai', true);
       }
       break;
@@ -1419,6 +2047,8 @@ document.addEventListener('click', (event) => {
     case 'clips-ask':
       if (S.clips[index]) {
         post('clips-ask', { text: S.clips[index].text });
+        appendUserMessage('Ask about this clip');
+        startReply(null);
         selectTab('ai', true);
       }
       break;
@@ -1512,6 +2142,12 @@ document.addEventListener('click', (event) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
+    if (chat.historyOpen) {
+      closeHistory();
+      event.preventDefault();
+      return;
+    }
+
     if (expanded) {
       closePanel();
       event.preventDefault();
@@ -1524,9 +2160,11 @@ document.addEventListener('keydown', (event) => {
   }
 
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c' &&
-      document.activeElement === el.response) {
-    if (S.ai.response) {
-      triggerCopy('copy', { text: S.ai.response });
+      document.activeElement === el.chatLog) {
+    const last = [...chat.messages].reverse().find((message) =>
+      message.role === 'assistant' && message.content);
+    if (last) {
+      triggerCopy('copy', { text: last.content });
     }
   }
 });
@@ -1538,8 +2176,10 @@ applyAppearance(S.appearance);
 syncProvider();
 syncIdle();
 syncSettingsUi();
+renderChat();
 selectTab('ai', false);
 ensureEqBars();
 sendResize();
 requestAnimationFrame(frame);
 post('ready');
+post('chats');

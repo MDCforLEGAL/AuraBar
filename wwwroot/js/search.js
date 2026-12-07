@@ -1,7 +1,7 @@
 // 7. Live Search — Smoked Glass Magnifier Lens -> Expanding Search Bar + Optical Result Bud
 // Starts as a circular smoked optical magnifier orb (58x58px) -> expands into a sleek dark glass
 // search capsule typing "Liquid glass" with a luminous teal caret -> buds a floating refractive
-// "3 matches" droplet upward from the top-right bevel -> absorbs cleanly to Smoked Teal 3 found.
+// "3 matches" droplet DOWN below the bottom-right ridge -> absorbs cleanly to Smoked Teal 3 found.
 
 import {
   GooStageBase,
@@ -22,7 +22,7 @@ import {
   animateSparkles,
 } from './goo-engine.js';
 
-const PILL_Y = CY + 22;
+const PILL_Y = CY - 4;
 const ORB_W = 58;
 const OPEN_W = 258;
 const DONE_W = 136;
@@ -61,7 +61,7 @@ export class PillSearch extends GooStageBase {
   markup(u) {
     const inner = `
       <!-- Subtle teal internal caustic riding right into the budding results neck -->
-      <ellipse class="bud-caustic" cx="${CX + 54}" cy="${PILL_Y - 34}" rx="42" ry="26" fill="url(#${u}-teal-caustic)" opacity="0" pointer-events="none"/>
+      <ellipse class="bud-caustic" cx="${CX + 54}" cy="${PILL_Y + 34}" rx="42" ry="26" fill="url(#${u}-teal-caustic)" opacity="0" pointer-events="none"/>
 
       <!-- Magnifier lens icon -->
       <g class="mag-ic" transform="translate(${CX}, ${PILL_Y})" fill="none" stroke="#E2E8F0" stroke-width="1.8" stroke-linecap="round">
@@ -217,7 +217,8 @@ export class PillSearch extends GooStageBase {
 
     const bud = clamp(this.budSpr.step(dt), 0, 1.15);
     const budCx = CX + 54;
-    const budY = lerp(PILL_Y - 12, PILL_Y - 66, bud);
+    // The results bud drops below the bottom ridge instead of leaving the screen.
+    const budY = lerp(PILL_Y + 12, PILL_Y + 66, bud);
     const budHW = lerp(24, 52, clamp(bud));
     const budHH = lerp(12, 16.5, clamp(bud));
     const budK = lerp(34, 24, smoothstep(bud));
@@ -262,7 +263,7 @@ export class PillSearch extends GooStageBase {
       const blur = (1 - tp) * 2;
       lbl.style.filter = blur > 0.15 ? `blur(${blur.toFixed(2)}px)` : 'none';
 
-      animateSparkles(this.sparks, dtDone - 0.36, CX + DONE_W * 0.5 - 8, PILL_Y - 26 + 2);
+      animateSparkles(this.sparks, dtDone - 0.36, CX + DONE_W * 0.5 - 8, PILL_Y + 26 - 2);
     }
 
     const sdf = (px, py) => {
@@ -272,7 +273,12 @@ export class PillSearch extends GooStageBase {
     };
     this.applyGlass(
       sdf,
-      { x0: CX - Math.max(w * 0.5, 136) - 24, x1: CX + Math.max(w * 0.5, 136) + 24, y0: Math.min(PILL_Y - 40, budY - 34), y1: PILL_Y + 46 }
+      {
+        x0: CX - Math.max(w * 0.5, 136) - 24,
+        x1: CX + Math.max(w * 0.5, 136) + 24,
+        y0: PILL_Y - 42,
+        y1: Math.max(PILL_Y + 46, budY + 36)
+      }
     );
 
     return (

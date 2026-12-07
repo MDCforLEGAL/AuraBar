@@ -28,6 +28,7 @@ public partial class App : Application
         var textCaptureService = new TextCaptureService();
         var clipboardService = new ClipboardService();
         var updateService = new UpdateService();
+        var chatHistoryService = new ChatHistoryService();
 
         _mediaService = mediaService;
         _clipboardService = clipboardService;
@@ -40,7 +41,7 @@ public partial class App : Application
             clipboardService,
             updateService);
 
-        var window = new MainWindow(viewModel, settingsService);
+        var window = new MainWindow(viewModel, settingsService, chatHistoryService);
         MainWindow = window;
         window.Show();
 

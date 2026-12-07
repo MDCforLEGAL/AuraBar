@@ -26,7 +26,7 @@ public enum NotchTab
 }
 
 /// <summary>
-/// State and commands for the floating bar: the Coucou mascot, AI profiles and streaming,
+/// State and commands for the floating bar: the Neo mascot, AI profiles and streaming,
 /// the file shelf, clipboard history, media tools, notch appearance and the updater.
 /// </summary>
 public partial class MainViewModel : ObservableObject, IDisposable
@@ -57,7 +57,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private string _idleText = "Ready";
 
     [ObservableProperty]
-    private string _idleSubText = "Tap Coucou · drop a file";
+    private string _idleSubText = "Tap Neo · drop a file";
 
     [ObservableProperty]
     private string _trackTitle = "Nothing playing";
@@ -525,7 +525,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             TrackTitle = "Nothing playing";
             TrackArtist = "Start something in Spotify, Chrome or Groove";
             IdleText = "Ready";
-            IdleSubText = "Tap Coucou · drop a file";
+            IdleSubText = "Tap Neo · drop a file";
         }
 
     }
@@ -953,7 +953,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         _settingsService.Current.MascotEnabled = value;
         Persist();
-        StatusMessage = value ? "Coucou is back" : "Mascot hidden";
+        StatusMessage = value ? "Neo is back" : "Mascot hidden";
     }
 
     partial void OnGlassModeChanged(string value)
@@ -1122,6 +1122,27 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private Task AskAsync() =>
         RunAiAsync("Answer the user's request using the selected text as context when it is relevant.");
 
+    /// <summary>
+    /// Continues a stored conversation: the system prompt, the saved turns, then the new prompt.
+    /// Used by the web chat workspace so multi-turn chats keep their context.
+    /// </summary>
+    public Task AskInConversationAsync(
+        string prompt,
+        IReadOnlyList<AiMessage>? history,
+        string? context = null)
+    {
+        if (!string.IsNullOrWhiteSpace(context))
+        {
+            CapturedText = context;
+        }
+
+        Prompt = prompt ?? string.Empty;
+        return RunAiAsync(
+            "Answer the user's request using the selected text as context when it is relevant.",
+            null,
+            history);
+    }
+
     [RelayCommand]
     private void StopStreaming()
     {
@@ -1134,7 +1155,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         StatusMessage = "Stopped";
     }
 
-    private async Task RunAiAsync(string instruction, string? contextOverride = null)
+    private async Task RunAiAsync(
+        string instruction,
+        string? contextOverride = null,
+        IReadOnlyList<AiMessage>? history = null)
     {
         if (IsStreaming || _disposed)
         {
@@ -1180,11 +1204,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _streamCancellation = new CancellationTokenSource();
         var token = _streamCancellation.Token;
 
-        var messages = new[]
+        var messages = new List<AiMessage> { AiMessage.System(SystemPrompt) };
+
+        if (history is { Count: > 0 })
         {
-            AiMessage.System(SystemPrompt),
-            AiMessage.User(userContent)
-        };
+            messages.AddRange(history);
+        }
+
+        messages.Add(AiMessage.User(userContent));
 
         try
         {

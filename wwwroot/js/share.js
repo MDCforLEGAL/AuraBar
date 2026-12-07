@@ -1,7 +1,7 @@
-// 6. Share Bloom — Smoked Optical Glass Radial Satellite Lenses
-// Click Share -> 4 floating smoked-crystal circular lenses bud radially outward via snapping
-// refractive liquid bridges -> hover ignites each lens's internal chromatic caustic -> click
-// any lens to re-absorb with an azure optical splash -> Air sent.
+// 6. Share Bloom — Smoked Optical Glass Satellite Lenses (downward pass)
+// AuraBar hangs from the top edge, so the 4 floating smoked-crystal lenses fan out in a DOWNWARD
+// arc via snapping refractive liquid bridges -> hover ignites a lens's internal chromatic caustic
+// -> click any lens to re-absorb with an azure optical splash -> Air sent.
 
 import {
   GooStageBase,
@@ -22,16 +22,18 @@ import {
   animateSparkles,
 } from './goo-engine.js';
 
-const PILL_Y = CY + 24;
+const PILL_Y = CY - 10;
 const BASE_W = 148;
 const BASE_H = 52;
 const DONE_W = 142;
 
+// AuraBar hangs from the top edge, so the four lenses fan out in a downward arc where the
+// whole bloom (orbs + smin bridges) stays on screen.
 const ORBS = [
-  { id: 'link', label: 'Link copied',  ax: CX - 96, ay: PILL_Y - 62, color: '#A5B4FC' },
-  { id: 'mail', label: 'Mail drafted', ax: CX - 34, ay: PILL_Y - 84, color: '#7DD3FC' },
-  { id: 'air',  label: 'Air sent',     ax: CX + 34, ay: PILL_Y - 84, color: '#5EEAD4' },
-  { id: 'chat', label: 'Sent to chat', ax: CX + 96, ay: PILL_Y - 62, color: '#6EE7B7' },
+  { id: 'link', label: 'Link copied',  ax: CX - 96, ay: PILL_Y + 54, color: '#A5B4FC' },
+  { id: 'mail', label: 'Mail drafted', ax: CX - 34, ay: PILL_Y + 72, color: '#7DD3FC' },
+  { id: 'air',  label: 'Air sent',     ax: CX + 34, ay: PILL_Y + 72, color: '#5EEAD4' },
+  { id: 'chat', label: 'Sent to chat', ax: CX + 96, ay: PILL_Y + 54, color: '#6EE7B7' },
 ];
 
 export class PillShare extends GooStageBase {
@@ -261,7 +263,7 @@ export class PillShare extends GooStageBase {
       }
       return d;
     };
-    this.applyGlass(sdf, { x0: 76, x1: 344, y0: 44, y1: PILL_Y + 48 });
+    this.applyGlass(sdf, { x0: 70, x1: 350, y0: Math.max(12, PILL_Y - BASE_H * 0.5 - 18), y1: PILL_Y + 104 });
 
     this.orbEls.forEach((el, i) => {
       const os = orbStates[i];
@@ -317,7 +319,7 @@ export class PillShare extends GooStageBase {
       const blur = (1 - tp) * 2;
       lbl.style.filter = blur > 0.15 ? `blur(${blur.toFixed(2)}px)` : 'none';
 
-      animateSparkles(this.sparks, dtDone - 0.32, CX + DONE_W * 0.5 - 8, PILL_Y - BASE_H * 0.5 + 2);
+      animateSparkles(this.sparks, dtDone - 0.32, CX + DONE_W * 0.5 - 8, PILL_Y + BASE_H * 0.5 - 2);
     }
 
     const orbsBusy = this.orbSprs.some((s) => !s.settled(0.004));

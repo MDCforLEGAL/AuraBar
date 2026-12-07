@@ -26,14 +26,19 @@ public partial class MainWindow : Window
 
     private readonly MainViewModel _viewModel;
     private readonly Services.SettingsService _settingsService;
+    private readonly Services.ChatHistoryService _chatHistoryService;
     private HotkeyManager? _hotkeys;
     private WebBridge? _bridge;
     private bool _disposed;
 
-    public MainWindow(MainViewModel viewModel, Services.SettingsService settingsService)
+    public MainWindow(
+        MainViewModel viewModel,
+        Services.SettingsService settingsService,
+        Services.ChatHistoryService chatHistoryService)
     {
         _viewModel = viewModel;
         _settingsService = settingsService;
+        _chatHistoryService = chatHistoryService;
 
         InitializeComponent();
 
@@ -70,7 +75,7 @@ public partial class MainWindow : Window
 
         try
         {
-            _bridge = new WebBridge(Browser, _viewModel, _settingsService);
+            _bridge = new WebBridge(Browser, _viewModel, _settingsService, _chatHistoryService);
             _bridge.ResizeRequested += OnBridgeResizeRequested;
             _bridge.FileDragRequested += OnBridgeFileDragRequested;
             await _bridge.InitializeAsync();

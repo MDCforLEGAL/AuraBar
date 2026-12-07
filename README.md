@@ -31,22 +31,22 @@ JavaScript bundle. There is no remote page, no telemetry and no background sched
 
 - **Real optical glass.** Every frame evaluates 2D SDF primitives, blends them with a polynomial smooth
   minimum and traces sub-pixel contours, so the pill genuinely melts into its satellite lenses.
-- **Feels native.** Smoked obsidian or solar quartz glass, specular rim, chromatic caustic, spring morphing.
+- **Feels native.** True-OLED black smoked glass or solar quartz, hairline specular rim, chromatic caustic, spring morphing.
 - **Never in the way.** A compact pill in the top-centre of your screen that expands only when you want it.
 - **Keyboard first.** `Alt + Space` opens it from anywhere, over any application, in every window.
 - **Bring your own model.** Freebuff, DeepSeek, Claude and OpenAI profiles side by side, one-click switching.
-- **A companion, not a logo.** Coucou blinks, tracks your cursor, pets, and reacts to streaming, media and drags.
+- **A companion, not a logo.** Neo, a glossy azure orb, blinks, tracks your cursor, bounces when petted, and reacts to streaming, media and drags.
 
 ## Features
 
 | | |
 |---|---|
 | **SDF liquid glass** | 60 fps signed-distance-field body (`sdRoundBox`, `sdCapsuleH`, `sdCircle`, `smin`) traced by marching squares into SVG paths, with smoked glass gradients, shadow, specular bevel, caustic rim and accent caustics. |
-| **Coucou the mascot** | A vector companion inside the glass: natural blinking, cursor-tracking pupils, pet squints and bounce, streaming orbit rings, distorted excited eyes while dragging files. |
+| **Neo the mascot** | A 3D-shaded azure orb with pill eyes living inside the glass and in the chat header: breathing float, natural blinks, cursor tracking, a ripple glow and `^ ^` eyes when petted, a thinking aura with alternating eye pulses while streaming, and widened eyes that lean toward a dragged file. |
 | **Liquid satellite bloom** | Hovering the bar blooms four circular smoked lenses out of the capsule through `smin` necks: **AI**, **Files**, **Clips**, **Gear**. |
 | **Audio-reactive glass** | While Windows media plays, equalizer filaments glow in the pill and a small pulse orb is smooth-min-ed into the body so the contour breathes with the track. |
 | **Elastic volume** | A sapphire-fluid slider adjusts the Windows master volume; pulling past 0 % or 100 % rubber-bands with a `tanh` overstretch applied to the glass contour. |
-| **Liquid copy & hold-to-delete** | Copying splits a violet **Copied** lens upward with an hourglass pinch; holding delete floods the glass ruby with a micro-tremor before collapsing into **Deleted**. |
+| **Liquid copy & hold-to-delete** | Copying splits a blue **Copied** lens downward through an hourglass pinch into open screen space; holding delete floods the glass ruby with a micro-tremor before collapsing into **Deleted**. |
 | **Notch appearance** | MacBook top-attached notch or floating island, compact/normal/wide idle sizes, five accent glows, glass opacity, and **Dark Smoked** vs **Light Quartz** glass. |
 | **AI profiles** | Saved Freebuff, DeepSeek, Claude and OpenAI profiles with their own base URL, key and model. Switch from the notch header or Settings; Claude uses the native Anthropic messages API. |
 | **File shelf** | Drop files anywhere on the notch to hold them, drag them back out into any app, or send text/code files to the active AI. |
@@ -54,7 +54,9 @@ JavaScript bundle. There is no remote page, no telemetry and no background sched
 | **Windows media control** | Reads the active `GlobalSystemMediaTransportControlsSession` (Spotify, Chrome, Edge, Groove, …) and offers play/pause, next, previous, screenshot and the elastic system volume slider. |
 | **Quick tools** | Capture the primary screen as a PNG straight onto the file shelf. |
 | **Focus-safe text capture** | Press the hotkey anywhere: AuraBar backs up your clipboard, releases the held `Alt`, sends `Ctrl + C`, reads the selection, then restores your original clipboard — text, image or files. |
-| **Streaming AI** | Server-sent-event streaming from OpenAI-compatible endpoints and Anthropic. Tokens appear as they arrive; nothing blocks the UI thread. |
+| **Conversational AI** | Multi-turn chat with right-aligned prompts and Markdown replies (code blocks, lists, inline formatting), per-code and per-message downward Liquid Copy, quick actions and the provider switcher. |
+| **Chat history** | Every finished conversation is saved to `%AppData%\AuraBar\chats.json` with an auto-generated title and timestamps; reopen, continue or hold-to-delete past chats from the drawer. |
+| **Streaming AI** | Server-sent-event streaming from OpenAI-compatible endpoints and Anthropic, replayed into the active conversation bubble. |
 | **Local-first settings** | Profiles, appearance and toggles live in `%AppData%\AuraBar\config.json`. Nothing is sent anywhere except the endpoint you configure. |
 
 ## Keyboard shortcuts
@@ -67,7 +69,7 @@ JavaScript bundle. There is no remote page, no telemetry and no background sched
 | `←` / `→` (buttons) | Media row | Previous / next track, play/pause |
 
 Hover the idle capsule to bloom the four satellite lenses, then click one to open that workspace. Click
-Coucou to pet it; press `Esc` or the ✕ to collapse back to the pill.
+Neo to pet it; press `Esc` or the ✕ to collapse back to the pill.
 
 ## Requirements
 
@@ -190,11 +192,13 @@ src/
     AiProfile.cs            Saved provider profile + Freebuff/DeepSeek/Claude/OpenAI presets
     AppSettings.cs          Persisted configuration, appearance keys and profile list
     ClipboardEntry.cs       In-memory clipboard snippet
+    ChatSession.cs          Saved conversation + turn models for chats.json
     MediaSnapshot.cs        Immutable media state
     ShelfFile.cs            File shelf item, text detection and icon glyph
   Services/
     AiService.cs            Streaming SSE client for OpenAI-compatible and Anthropic endpoints
     AudioService.cs         Core Audio volume/mute for the media pane
+    ChatHistoryService.cs   Atomic chats.json store: upsert, delete, title and prune
     ClipboardService.cs     Dispatcher-pumped, memory-only clipboard history (10 items)
     MediaService.cs         GlobalSystemMediaTransportControlsSessionManager wrapper
     SettingsService.cs      Atomic JSON config + legacy profile migration
@@ -206,7 +210,7 @@ src/
     AiProfileItem.cs        Observable, editable AI profile
     MainViewModel.cs        CommunityToolkit.Mvvm state and commands
 wwwroot/
-  index.html                SDF glass stage, Coucou mascot, satellites, all five panes
+  index.html                SDF glass stage, Neo mascot, satellites, chat workspace, all five panes
   css/notch.css             Compact glass design system for the web surface
   js/app.js                 Spring loop, contour tracer, micro-interactions, view logic
   js/goo-engine.js          The Prism engine: SDF primitives, smin, Spring, marching squares,

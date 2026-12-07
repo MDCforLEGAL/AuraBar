@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -31,6 +32,7 @@ public sealed class WebBridge : IDisposable
     private readonly WebView2CompositionControl _webView;
     private readonly MainViewModel _viewModel;
     private readonly SettingsService _settingsService;
+    private readonly ChatHistoryService _chatHistory;
     private readonly DispatcherTimer _pushTimer;
     private readonly Dispatcher _dispatcher;
 
@@ -38,11 +40,16 @@ public sealed class WebBridge : IDisposable
     private bool _dirty = true;
     private bool _disposed;
 
-    public WebBridge(WebView2CompositionControl webView, MainViewModel viewModel, SettingsService settingsService)
+    public WebBridge(
+        WebView2CompositionControl webView,
+        MainViewModel viewModel,
+        SettingsService settingsService,
+        ChatHistoryService chatHistory)
     {
         _webView = webView;
         _viewModel = viewModel;
         _settingsService = settingsService;
+        _chatHistory = chatHistory;
         _dispatcher = webView.Dispatcher;
 
         _pushTimer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
@@ -236,14 +243,23 @@ public sealed class WebBridge : IDisposable
             case "ask":
                 var prompt = ReadString(payload, "prompt");
                 var context = ReadString(payload, "text");
+                var history = ReadHistory(payload);
 
                 if (!string.IsNullOrWhiteSpace(context))
                 {
                     _viewModel.CapturedText = context;
                 }
 
-                _viewModel.Prompt = prompt ?? string.Empty;
-                _viewModel.AskCommand.Execute(null);
+                if (history.Count > 0)
+                {
+                    _ = _viewModel.AskInConversationAsync(prompt ?? string.Empty, history);
+                }
+                else
+                {
+                    _viewModel.Prompt = prompt ?? string.Empty;
+                    _viewModel.AskCommand.Execute(null);
+                }
+
                 break;
 
             case "quick":
@@ -267,6 +283,19 @@ public sealed class WebBridge : IDisposable
 
             case "clear-selection":
                 _viewModel.ClearSelectionCommand.Execute(null);
+                break;
+
+            case "chats":
+                PostChats();
+                break;
+
+            case "chat-save":
+                SaveChat(payload);
+                break;
+
+            case "chat-delete":
+                _chatHistory.Delete(ReadString(payload, "id"));
+                PostChats();
                 break;
 
             case "tab":
@@ -622,6 +651,109 @@ public sealed class WebBridge : IDisposable
         }
 
         return false;
+    }
+
+    private void SaveChat(JsonElement payload)
+    {
+        var turns = new List<ChatTurn>();
+
+        if (payload.ValueKind == JsonValueKind.Object &&
+            payload.TryGetProperty("messages", out var array) &&
+            array.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in array.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                var content = ReadString(item, "content");
+                if (string.IsNullOrWhiteSpace(content))
+                {
+                    continue;
+                }
+
+                var role = ReadString(item, "role");
+                var at = ReadString(item, "at");
+
+                turns.Add(new ChatTurn
+                {
+                    Role = string.Equals(role, "assistant", StringComparison.OrdinalIgnoreCase)
+                        ? "assistant"
+                        : "user",
+                    Content = content,
+                    At = DateTimeOffset.TryParse(at, out var parsed) ? parsed : DateTimeOffset.Now
+                });
+            }
+        }
+
+        var session = _chatHistory.Upsert(
+            ReadString(payload, "id"),
+            ReadString(payload, "title"),
+            ReadString(payload, "provider"),
+            turns);
+
+        Post(new
+        {
+            type = "chat-saved",
+            payload = new { id = session.Id, title = session.Title, updatedAt = session.UpdatedAt }
+        });
+
+        PostChats();
+    }
+
+    private void PostChats()
+    {
+        var sessions = _chatHistory.Sessions.Select(session => new
+        {
+            id = session.Id,
+            title = session.Title,
+            provider = session.Provider,
+            createdAt = session.CreatedAt,
+            updatedAt = session.UpdatedAt,
+            messages = session.Messages.Select(turn => new
+            {
+                role = turn.Role,
+                content = turn.Content,
+                at = turn.At
+            })
+        }).ToArray();
+
+        Post(new { type = "chats", payload = new { sessions } });
+    }
+
+    private static List<AiMessage> ReadHistory(JsonElement payload)
+    {
+        var history = new List<AiMessage>();
+
+        if (payload.ValueKind != JsonValueKind.Object ||
+            !payload.TryGetProperty("history", out var array) ||
+            array.ValueKind != JsonValueKind.Array)
+        {
+            return history;
+        }
+
+        foreach (var item in array.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            var content = ReadString(item, "content");
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                continue;
+            }
+
+            var role = ReadString(item, "role");
+            history.Add(string.Equals(role, "assistant", StringComparison.OrdinalIgnoreCase)
+                ? AiMessage.Assistant(content)
+                : AiMessage.User(content));
+        }
+
+        return history;
     }
 
     private void PushState()

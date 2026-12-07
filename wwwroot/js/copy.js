@@ -1,7 +1,7 @@
-// 2. Liquid Copy — Smoked Optical Glass Mitosis Split
-// Click the smoked glass URL lens -> stretches straight upward into a refractive hourglass neck
-// with a glowing internal prism pinch -> snaps into TWO floating optical glass lenses (cloned URL
-// crystal chip with diagonal light glint + smoked-violet Copied lens).
+// 2. Liquid Copy — Smoked Optical Glass Mitosis Split (downward pass)
+// AuraBar sits at the top of the screen, so the clone stretches straight DOWN into the open
+// desktop: a refractive hourglass neck with a glowing prism pinch snaps off a floating optical
+// chip below the parent lens (cloned URL crystal + smoked-blue Copied lens).
 
 import {
   GooStageBase,
@@ -26,7 +26,7 @@ import {
 const BASE_W = 240;
 const BASE_H = 54;
 const DONE_W = 130;
-const PILL_Y = CY + 22;
+const PILL_Y = CY - 20;
 
 export class PillCopy extends GooStageBase {
   constructor() {
@@ -173,7 +173,7 @@ export class PillCopy extends GooStageBase {
       const pullP = ease.inOutCubic(seg(t, 0.05, 0.70));
       const snapP = ease.outBack(seg(t, 0.52, 1.16), 1.45);
       const floatY = t > 1.12 ? Math.sin((t - 1.12) * 2.3) * 2.0 : 0;
-      chipY = lerp(PILL_Y, PILL_Y - 54, pullP) - 34 * snapP + floatY;
+      chipY = lerp(PILL_Y, PILL_Y + 54, pullP) + 34 * snapP + floatY;
       chipHW = lerp(42, 66, chipAlpha);
       chipHH = lerp(14, 18.5, chipAlpha);
       k = lerp(40, 9, smoothstep(seg(t, 0.42, 0.78)));
@@ -205,7 +205,7 @@ export class PillCopy extends GooStageBase {
 
       const tel = this.q('.tel');
       tel.setAttribute('opacity', (ease.outCubic(seg(t, 0.68, 0.92)) * (1 - ease.outCubic(seg(t, 1.65, 2.05)))).toFixed(3));
-      tel.setAttribute('y', (chipY - 29).toFixed(2));
+      tel.setAttribute('y', (chipY + 30).toFixed(2));
 
       const ct = t - 1.06;
       if (ct > 0) {
@@ -251,7 +251,7 @@ export class PillCopy extends GooStageBase {
         const blur = (1 - tp) * 2.1;
         lbl.style.filter = blur > 0.15 ? `blur(${blur.toFixed(2)}px)` : 'none';
 
-        animateSparkles(this.sparks, ct - 1.06, CX + DONE_W * 0.5 - 8, PILL_Y - BASE_H * 0.5 + 2);
+        animateSparkles(this.sparks, ct - 1.06, CX + DONE_W * 0.5 - 8, PILL_Y + BASE_H * 0.5 - 2);
 
         if (ct >= 1.45 && this.mode === 'running') {
           this.mode = 'done';
@@ -267,7 +267,12 @@ export class PillCopy extends GooStageBase {
     };
     this.applyGlass(
       sdf,
-      { x0: CX - Math.max(w * 0.5, chipHW) - 24, x1: CX + Math.max(w * 0.5, chipHW) + 24, y0: Math.min(PILL_Y - 40, chipY - 36), y1: PILL_Y + 46 }
+      {
+        x0: CX - Math.max(w * 0.5, chipHW) - 24,
+        x1: CX + Math.max(w * 0.5, chipHW) + 24,
+        y0: PILL_Y - 40,
+        y1: Math.max(PILL_Y + 46, chipY + 40)
+      }
     );
 
     return (

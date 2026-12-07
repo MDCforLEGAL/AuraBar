@@ -8,6 +8,49 @@ Every entry is written in the order the release workflow expects:
 A **patch release** (`x.y.z` where `z > 0`) may only contain `### Fixed` entries. Anything that adds
 or changes behaviour bumps the minor version and is published as a **feature release**.
 
+## [1.2.0] - 2026-12-07
+
+Neo replaces Coucou, the whole surface moves to a true-OLED black glass language, PRISM's liquid
+animations now open downward into the desktop, and the AI pane becomes a real multi-turn chat with
+saved history.
+
+### Added
+
+- **Neo**, a 3D-shaded azure orb (`#7CC4FF → #3B82F6 → #1D4ED8`) with tilted black pill eyes:
+  breathing float, periodic blinks, cursor tracking, a bounce + ripple glow and `^ ^` eyes when
+  petted, a soft thinking aura with alternating eye pulses while streaming, and widened eyes that
+  lean toward a dragged file.
+- Neo in the AI chat header, animated from the same state as the orb in the bar.
+- Conversational AI workspace: right-aligned user prompts, left-aligned Markdown replies with
+  headings, lists, inline formatting and fenced code blocks that render with their own Copy button.
+- Per-message Liquid Copy, a new-chat button and a collapsible Chat History drawer with auto titles,
+  provider, message counts and relative timestamps.
+- `ChatHistoryService` persisting sessions to `%AppData%/AuraBar/chats.json` (atomic writes, titles
+  from the first prompt, newest-first pruning to 60 chats, hold-to-delete from the drawer).
+- Multi-turn requests: the web layer sends the prior turns and `MainViewModel` streams the reply
+  with the full conversation plus the system prompt.
+- `ChatSession`, `ChatTurn` and `ChatHistoryFile` models, `AiMessage.Assistant` and new bridge
+  commands `chats`, `chat-save` and `chat-delete`.
+
+### Changed
+
+- True-OLED palette: `#000000 → #050507` glass, 1px `rgba(255,255,255,0.08)` hairlines, quieter
+  specular/caustic passes and a cool-blue accent instead of loud neon.
+- Cleaner typography stack (Inter / Segoe UI Variable) across the bar, panes and chat.
+- PRISM liquid copy now stretches **downward** (`PILL_Y + 54`) through the hourglass neck instead of
+  clipping above the monitor, with the clipboard-ready caption and leaf glints below the chip.
+- Share bloom satellites fan out in a **downward arc** (`AI`, `Files`, `Clips`, `Gear`) so every lens
+  and `smin` bridge is visible under the bar.
+- Search/status buds emerge **below** the bottom ridge, and PRISM glints settle downward.
+- The AI pane replaces the single response box with the chat log, quick-action chips, provider chips
+  and capture chip above the message input.
+
+### Fixed
+
+- Copied/deleted chips no longer render off the top edge of the screen.
+- Share and search animations no longer leave the 260px stage while the bar sits at the top.
+- Chat streaming updates now land in the active conversation bubble instead of a detached pane.
+
 ## [1.1.0] - 2026-12-05
 
 The notch is now rendered as real SDF glass inside a transparent WebView2 host, driven by the PRISM
