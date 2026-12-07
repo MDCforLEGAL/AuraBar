@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#000000" />
+<title>AuraBar — the AI dynamic island for Windows</title>
+<meta name="description" content="AuraBar turns the top of your screen into smoked optical glass: a 60 fps SDF pill with an animated companion, streaming AI chat, a file shelf and clipboard memory. One .exe, no telemetry." />
+<meta property="og:title" content="AuraBar — the AI dynamic island for Windows" />
+<meta property="og:description" content="A smoked-glass AI notch for Windows 10 and 11. One executable, no telemetry." />
+<meta property="og:type" content="website" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;650;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="ambient" aria-hidden="true">
+  <span class="ambient-a"></span>
+  <span class="ambient-b"></span>
+</div>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="AuraBar home">
+    <span class="brand-orb" aria-hidden="true"></span>
+    <span>AuraBar</span>
+  </a>
+  <nav class="nav-links" aria-label="Primary">
+    <a href="#preview">Live preview</a>
+    <a href="#features">Features</a>
+    <a href="#design">Design</a>
+    <a href="#download" class="nav-repo" data-repo-link target="_blank" rel="noreferrer">GitHub</a>
+  </nav>
+  <button type="button" class="btn btn-primary btn-sm" data-download data-neo-hover>
+    Download
+    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 2v8m0 0 3.2-3.2M8 10 4.8 6.8M3 12.6h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+</header>
+
+<main id="top">
+
+  <!-- ------------------------------------------------------------------ hero -->
+  <section class="hero">
+    <div class="hero-copy reveal">
+      <p class="eyebrow"><span class="pulse-dot"></span> Windows 10 / 11 · single executable · local-first</p>
+      <h1>The AI notch your<br><span class="text-grad">desktop deserved.</span></h1>
+      <p class="lede">
+        AuraBar turns the top edge of your screen into smoked optical glass: a 60&nbsp;fps SDF pill with an
+        animated companion, streaming multi-turn AI chat, a drag-and-drop file shelf and clipboard memory.
+        One <code class="inline-code">.exe</code>. No telemetry.
+      </p>
+      <div class="hero-actions">
+        <button type="button" class="btn btn-primary btn-lg" data-download data-neo-hover>
+          Download for Windows
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2v8m0 0 3.2-3.2M8 10 4.8 6.8M3 12.6h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <a class="btn btn-ghost btn-lg" href="#preview" data-neo-hover>
+          Try the live preview
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h9m0 0-3.4-3.4M12 8l-3.4 3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+      <ul class="hero-meta">
+        <li><span class="meta-key">Alt</span><span class="meta-key">Space</span> opens it anywhere</li>
+        <li>Freebuff · DeepSeek · Claude · OpenAI</li>
+      </ul>
+    </div>
+
+    <div class="hero-stage reveal" aria-hidden="false">
+      <div class="stage-glow" aria-hidden="true"></div>
+      <span class="orbit orbit-a" aria-hidden="true"></span>
+      <span class="orbit orbit-b" aria-hidden="true"></span>
+      <button type="button" class="neo neo-hero" id="heroNeo" data-neo aria-label="Pet Neo">
+        <span class="neo-shine"></span>
+        <span class="neo-eyes"><span class="neo-eye neo-eye-l"></span><span class="neo-eye neo-eye-r"></span></span>
+        <span class="neo-ripple"></span>
+      </button>
+      <p class="neo-caption"><b>Neo</b><span>blinks, tracks and reacts</span></p>
+
+      <div class="float-card float-a" aria-hidden="true">
+        <span class="mini-dot"></span>
+        <span><b>Claude</b><em>streaming…</em></span>
+      </div>
+      <div class="float-card float-b" aria-hidden="true">
+        <span class="mono-tag">⌘V</span>
+        <span><b>10 clips</b><em>memorised in RAM</em></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- --------------------------------------------------------------- preview -->
+  <section class="section preview-section" id="preview">
+    <div class="section-head reveal">
+      <p class="eyebrow">Live preview</p>
+      <h2>Touch the glass.</h2>
+      <p class="section-lede">
+        The real interaction model, rebuilt in the browser. Hover the notch to bloom the lenses, pet Neo,
+        run a liquid copy, open the chat or drop a file on the shelf.
+      </p>
+    </div>
+
+    <div class="desktop reveal" id="desktop">
+      <div class="wallpaper" aria-hidden="true"></div>
+
+      <div class="desktop-icons">
+        <div class="mock-file" draggable="true" data-file-name="release-notes.md" data-file-size="12 KB" tabindex="0" role="button" aria-label="Drag release-notes.md onto the shelf">
+          <span class="file-glyph" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20Z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M14 3.5V8h4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+          </span>
+          <span>release-notes.md</span>
+        </div>
+        <div class="mock-file" draggable="true" data-file-name="hero-shot.png" data-file-size="1.4 MB" tabindex="0" role="button" aria-label="Drag hero-shot.png onto the shelf">
+          <span class="file-glyph" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="9" cy="10" r="1.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="m5 17 5-5 4 4 2-2 3 3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+          </span>
+          <span>hero-shot.png</span>
+        </div>
+      </div>
+
+      <div class="notch-zone">
+        <div class="pill" id="pill">
+          <button type="button" class="neo neo-pill" data-neo id="pillNeo" aria-label="Pet Neo">
+            <span class="neo-shine"></span>
+            <span class="neo-eyes"><span class="neo-eye neo-eye-l"></span><span class="neo-eye neo-eye-r"></span></span>
+            <span class="neo-ripple"></span>
+          </button>
+          <span class="pill-copy">
+            <b>Neo</b>
+            <em id="pillSub">ready · Claude</em>
+          </span>
+          <button type="button" class="pill-provider" id="demoCopy" title="Try the liquid copy animation">
+            Copy
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M3.5 10.5H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+          </button>
+        </div>
+
+        <div class="satellites" id="satellites" aria-label="AuraBar lenses">
+          <button type="button" class="sat" data-sat="ai">
+            <span class="sat-icon">
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2.6c.8 4.2 2.4 5.8 6.6 6.6-4.2.8-5.8 2.4-6.6 6.6-.8-4.2-2.4-5.8-6.6-6.6 4.2-.8 5.8-2.4 6.6-6.6Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="sat-label">AI</span>
+          </button>
+          <button type="button" class="sat" data-sat="files">
+            <span class="sat-icon">
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M2.8 6.2h5l1.6 2h7.8v8.2a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M2.8 6.2V4.6a1 1 0 0 1 1-1h4l1.4 1.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+            </span>
+            <span class="sat-label">Files</span>
+          </button>
+          <button type="button" class="sat" data-sat="clips">
+            <span class="sat-icon">
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="5.5" y="4.5" width="9" height="11.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 3.4h4a1.4 1.4 0 0 1 1.4 1.4v.6H6.6V4.8A1.4 1.4 0 0 1 8 3.4Z" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+            </span>
+            <span class="sat-label">Clips</span>
+          </button>
+          <button type="button" class="sat" data-sat="gear">
+            <span class="sat-icon">
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 7h14M3 13h14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="7.4" cy="7" r="1.8" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="12.6" cy="13" r="1.8" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+            </span>
+            <span class="sat-label">Gear</span>
+          </button>
+        </div>
+
+        <div class="copy-chip" id="copyChip" aria-hidden="true"><span>Copied</span></div>
+
+        <div class="demo-panel chat-panel" id="chatPanel" hidden>
+          <div class="dp-head">
+            <span class="neo neo-xs" data-neo aria-hidden="true">
+              <span class="neo-shine"></span>
+              <span class="neo-eyes"><span class="neo-eye neo-eye-l"></span><span class="neo-eye neo-eye-r"></span></span>
+            </span>
+            <span class="dp-title">Neo <em>· AI chat</em></span>
+            <span class="dp-online">online</span>
+            <button type="button" class="dp-close" data-close-panel aria-label="Close chat">✕</button>
+          </div>
+          <div class="dp-log" id="demoChatLog">
+            <div class="msg msg-user">What changed in 1.2.0?</div>
+            <div class="msg msg-ai">
+              Neo got a new look, the surface moved to true OLED black, and the AI pane became a
+              real conversation with saved history.
+              <div class="msg-code"><span>ChatHistoryService.cs</span><code>chats.json</code></div>
+            </div>
+          </div>
+          <form class="dp-input" id="demoChatForm">
+            <input id="demoChatInput" type="text" placeholder="Message Neo…" autocomplete="off" aria-label="Message Neo" />
+            <button type="submit" aria-label="Send">↑</button>
+          </form>
+        </div>
+
+        <div class="demo-panel shelf-panel" id="shelfPanel" hidden>
+          <div class="dp-head">
+            <span class="dp-title">File shelf <em>· drag a desktop file</em></span>
+            <button type="button" class="dp-close" data-close-panel aria-label="Close file shelf">✕</button>
+          </div>
+          <div class="drop-target" id="dropTarget">
+            <span>Drop a mock file here</span>
+            <small>or click to add one</small>
+          </div>
+          <div class="shelf-list" id="shelfList">
+            <p class="shelf-empty">Nothing on the shelf yet.</p>
+          </div>
+        </div>
+
+        <div class="demo-toast" id="demoToast" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="taskbar" aria-hidden="true">
+        <span class="tb-start"><i></i><i></i><i></i><i></i></span>
+        <span class="tb-apps"><i></i><i></i><i></i></span>
+        <span class="tb-clock">10:42<br><small>07/12</small></span>
+      </div>
+    </div>
+
+    <div class="preview-hints reveal">
+      <button type="button" class="hint" data-hint="hover">Hover the notch to bloom</button>
+      <button type="button" class="hint" data-hint="pet">Pet Neo</button>
+      <button type="button" class="hint" data-hint="copy">Run a liquid copy</button>
+      <button type="button" class="hint" data-hint="chat">Open the AI chat</button>
+      <button type="button" class="hint" data-hint="drop">Drop a file on the shelf</button>
+    </div>
+  </section>
+
+  <!-- -------------------------------------------------------------- features -->
+  <section class="section" id="features">
+    <div class="section-head reveal">
+      <p class="eyebrow">Features</p>
+      <h2>Built like a native utility.</h2>
+      <p class="section-lede">
+        Everything lives in one transparent WebView2 surface on top of the C# services, so the whole
+        product stays a single executable without an installer or a background updater daemon.
+      </p>
+    </div>
+
+    <div class="bento" id="bento">
+      <article class="card card-wide reveal" data-spotlight>
+        <div class="card-top">
+          <span class="card-kicker">01 · AI</span>
+          <span class="card-badge">Neo</span>
+        </div>
+        <h3>AI chat with a companion</h3>
+        <p>
+          Alt + Space captures your selection; Neo answers in a proper multi-turn thread with markdown,
+          code blocks and per-message liquid copy. Every finished chat is saved with an auto title, so you
+          can reopen it next week.
+        </p>
+        <div class="card-visual chat-visual" aria-hidden="true">
+          <span class="cv-bubble cv-user">Summarise this thread</span>
+          <span class="cv-bubble cv-ai"><i class="cv-dot"></i><i class="cv-dot"></i><i class="cv-dot"></i></span>
+          <span class="cv-meta">Freebuff · Claude · DeepSeek · OpenAI</span>
+        </div>
+      </article>
+
+      <article class="card card-wide reveal" data-spotlight>
+        <div class="card-top">
+          <span class="card-kicker">02 · PRISM</span>
+          <span class="card-badge">60 fps</span>
+        </div>
+        <h3>Liquid glass, computed every frame</h3>
+        <p>
+          The pill is a real 2D signed-distance field: capsules and circles blended with a C2 polynomial
+          smooth-minimum, traced by marching squares into SVG and lit with crown, caustic and specular passes.
+        </p>
+        <div class="card-visual sdf-visual" aria-hidden="true">
+          <span class="sdf-blob"></span>
+          <span class="sdf-blob sdf-blob-b"></span>
+          <span class="sdf-bridge"></span>
+        </div>
+      </article>
+
+      <article class="card reveal" data-spotlight>
+        <div class="card-top"><span class="card-kicker">03 · Shelf</span></div>
+        <h3>Drag-and-drop shelf</h3>
+        <p>Drop files on the notch to hold them, drag them back into any app, or send text and code straight to Neo.</p>
+        <div class="card-visual mini-shelf" aria-hidden="true">
+          <span class="mini-file">release-notes.md</span>
+          <span class="mini-file">hero-shot.png</span>
+        </div>
+      </article>
+
+      <article class="card reveal" data-spotlight>
+        <div class="card-top"><span class="card-kicker">04 · Clipboard</span></div>
+        <h3>Memory, not surveillance</h3>
+        <p>The last ten text snippets, in RAM only. No disk writes, no sync, no analytics — just one-click restore.</p>
+        <div class="card-visual mini-clips" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+      </article>
+
+      <article class="card reveal" data-spotlight>
+        <div class="card-top"><span class="card-kicker">05 · Audio</span></div>
+        <h3>Audio-reactive pill</h3>
+        <p>While Windows media plays, equalizer filaments glow inside the glass and a pulse orb swells the contour with the track.</p>
+        <div class="card-visual eq-visual" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+      </article>
+    </div>
+
+    <article class="card card-row reveal" data-spotlight>
+      <div>
+        <span class="card-kicker">06 · Updates</span>
+        <h3>Auto-updater, without a service</h3>
+        <p>
+          AuraBar checks GitHub Releases on launch, downloads the new build and swaps itself in place.
+          Releases are generated from a changelog, so every version spells out what was added or fixed.
+        </p>
+      </div>
+      <div class="update-visual" aria-hidden="true">
+        <span class="uv-row"><b>v1.2.0</b><em>feature</em><i>ready</i></span>
+        <span class="uv-bar"><span></span></span>
+        <span class="uv-row uv-muted"><b>CHANGELOG.md</b><em>notes</em><i>auto</i></span>
+      </div>
+    </article>
+  </section>
+
+  <!-- ---------------------------------------------------------------- design -->
+  <section class="section design" id="design">
+    <div class="design-copy reveal">
+      <p class="eyebrow">Design language</p>
+      <h2>OLED black, not dark grey.</h2>
+      <p class="section-lede">
+        True black pixels, hairline specular borders and one cool-blue accent. No rainbow glows, no
+        fake blur: the surface is lit like a piece of smoked optical glass sitting on an OLED panel.
+      </p>
+      <dl class="spec-list">
+        <div><dt>Canvas</dt><dd><code>#000000</code></dd></div>
+        <div><dt>Glass surface</dt><dd><code>#08080A</code></dd></div>
+        <div><dt>Hairline</dt><dd><code>rgba(255,255,255,.08)</code></dd></div>
+        <div><dt>Accent</dt><dd><code>#3B82F6 → #7CC4FF</code></dd></div>
+        <div><dt>Type</dt><dd>Inter · JetBrains Mono</dd></div>
+        <div><dt>Radii</dt><dd>14 / 18 / 999</dd></div>
+      </dl>
+    </div>
+
+    <div class="specimen reveal" data-spotlight>
+      <div class="specimen-head">
+        <span class="mono-tag">surface / hero</span>
+        <span class="specimen-dots"><i></i><i></i><i></i></span>
+      </div>
+      <div class="specimen-pill">
+        <span class="neo neo-xs" data-neo aria-hidden="true">
+          <span class="neo-shine"></span>
+          <span class="neo-eyes"><span class="neo-eye neo-eye-l"></span><span class="neo-eye neo-eye-r"></span></span>
+        </span>
+        <span class="specimen-pill-text"><b>Neo</b><em>ready · Claude</em></span>
+        <span class="specimen-cta">↑</span>
+      </div>
+      <div class="swatches">
+        <span style="--sw:#000000"><b>#000000</b></span>
+        <span style="--sw:#08080A"><b>#08080A</b></span>
+        <span style="--sw:#3B82F6"><b>#3B82F6</b></span>
+        <span style="--sw:#7CC4FF"><b>#7CC4FF</b></span>
+      </div>
+      <p class="specimen-note">
+        <span class="mono-tag">never</span> neon gradients · stock drop shadows · rounded-everything
+      </p>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------------- cta -->
+  <section class="section cta" id="download">
+    <div class="cta-card reveal" data-spotlight>
+      <span class="cta-orb neo" data-neo aria-hidden="true">
+        <span class="neo-shine"></span>
+        <span class="neo-eyes"><span class="neo-eye neo-eye-l"></span><span class="neo-eye neo-eye-r"></span></span>
+      </span>
+      <p class="eyebrow">Ready when you are</p>
+      <h2>One executable. Zero telemetry.</h2>
+      <p class="section-lede">Windows 10 1809+ and Windows 11, x64 and arm64. The WebView2 runtime is already on your machine.</p>
+      <div class="hero-actions center">
+        <button type="button" class="btn btn-primary btn-lg" data-download data-neo-hover>
+          Download AuraBar
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2v8m0 0 3.2-3.2M8 10 4.8 6.8M3 12.6h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <a class="btn btn-ghost btn-lg" data-repo-link target="_blank" rel="noreferrer">View on GitHub</a>
+      </div>
+      <p class="cta-note">MIT licensed · single-file release · releases built from <code class="inline-code">CHANGELOG.md</code></p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-brand">
+    <span class="brand-orb" aria-hidden="true"></span>
+    <span><b>AuraBar</b><em>The AI dynamic island for Windows.</em></span>
+  </div>
+  <nav class="footer-links" aria-label="Footer">
+    <a href="#preview">Live preview</a>
+    <a data-repo-link target="_blank" rel="noreferrer">GitHub</a>
+    <a data-releases-link target="_blank" rel="noreferrer">Releases</a>
+    <a data-changelog-link target="_blank" rel="noreferrer">Changelog</a>
+  </nav>
+  <p class="footer-note">© <span id="year">2026</span> AuraBar · not affiliated with Microsoft</p>
+</footer>
+
+<!-- ------------------------------------------------------------ download modal -->
+<div class="modal" id="downloadModal" hidden aria-hidden="true">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalLead">
+    <header class="modal-head">
+      <div>
+        <p class="eyebrow">Download</p>
+        <h3 id="modalTitle">Choose your platform</h3>
+        <p class="modal-lead" id="modalLead">Pick the build that matches your machine.</p>
+      </div>
+      <button type="button" class="modal-close" data-close-modal aria-label="Close download dialog">✕</button>
+    </header>
+
+    <div class="modal-body">
+      <section class="platforms" id="stepPlatforms" aria-label="Platforms">
+        <button type="button" class="platform is-active" data-platform="windows">
+          <span class="platform-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 5.6l8-1.1v7.1H3Zm0 12.8 8 1.1v-7H3Zm9-14 9-1.3v8.5h-9Zm0 14.1 9 1.3v-8.5h-9Z" fill="currentColor"/></svg>
+          </span>
+          <span class="platform-body">
+            <b>Windows</b>
+            <em>Windows 10 / 11 · x64</em>
+          </span>
+          <span class="platform-state available"><span class="state-dot"></span>Available</span>
+        </button>
+
+        <button type="button" class="platform" disabled aria-disabled="true">
+          <span class="platform-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M16.4 12.9c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.6-1.3-.1-2.5.7-3.2.7-.7 0-1.7-.7-2.8-.7-1.4 0-2.8.8-3.5 2.1-1.5 2.6-.4 6.4 1.1 8.5.7 1 1.5 2.1 2.6 2.1 1 0 1.4-.7 2.7-.7s1.6.7 2.7.7c1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.1-.8-2.1-3.2ZM14.3 6.4c.6-.7 1-1.7.9-2.7-.9 0-2 .6-2.6 1.3-.6.6-1 1.6-.9 2.6 1 .1 2-.5 2.6-1.2Z" fill="currentColor"/></svg>
+          </span>
+          <span class="platform-body"><b>macOS</b><em>Universal binary</em></span>
+          <span class="platform-state">Coming soon</span>
+        </button>
+
+        <button type="button" class="platform" disabled aria-disabled="true">
+          <span class="platform-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3.2c1.6 0 2.9 1.3 2.9 2.9S13.6 9 12 9 9.1 7.7 9.1 6.1 10.4 3.2 12 3.2Zm0 5.9c1.8 0 3.2 1.4 3.2 3.2 0 1.2-.6 2.2-1.6 2.8v3.5a1 1 0 0 1-1 1h-1.2a1 1 0 0 1-1-1v-3.5a3.2 3.2 0 0 1-1.6-2.8c0-1.8 1.4-3.2 3.2-3.2Z" fill="currentColor"/></svg>
+          </span>
+          <span class="platform-body"><b>Linux</b><em>AppImage · deb</em></span>
+          <span class="platform-state">Coming soon</span>
+        </button>
+
+        <button type="button" class="platform" disabled aria-disabled="true">
+          <span class="platform-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.4 18.6h3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </span>
+          <span class="platform-body"><b>Android</b><em>Companion</em></span>
+          <span class="platform-state">Coming soon</span>
+        </button>
+
+        <button type="button" class="platform" disabled aria-disabled="true">
+          <span class="platform-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M16.4 12.9c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.6-1.3-.1-2.5.7-3.2.7-.7 0-1.7-.7-2.8-.7-1.4 0-2.8.8-3.5 2.1-1.5 2.6-.4 6.4 1.1 8.5.7 1 1.5 2.1 2.6 2.1 1 0 1.4-.7 2.7-.7s1.6.7 2.7.7c1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.1-.8-2.1-3.2Z" fill="currentColor"/></svg>
+          </span>
+          <span class="platform-body"><b>iOS</b><em>Companion</em></span>
+          <span class="platform-state">Coming soon</span>
+        </button>
+      </section>
+
+      <section class="releases" id="stepReleases" hidden aria-label="Windows releases">
+        <div class="releases-head">
+          <button type="button" class="back-btn" id="backToPlatforms">
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Platforms
+          </button>
+          <span class="releases-repo" id="releasesRepo">MDCforLEGAL / AuraBar</span>
+        </div>
+        <div class="releases-status" id="releaseStatus" role="status" aria-live="polite">Fetching releases…</div>
+        <div class="release-list" id="releaseList"></div>
+        <a class="btn btn-ghost repo-btn" id="repoButton" target="_blank" rel="noreferrer">
+          View on GitHub Repository
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M6 3.5h6.5V10M12.5 3.5 7 9M4 6.5H3.5v6h6V12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
