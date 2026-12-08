@@ -45,6 +45,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly TextCaptureService _textCaptureService;
     private readonly ClipboardService _clipboardService;
     private readonly UpdateService _updateService;
+    private readonly PcControlService _pcControlService;
 
     private CancellationTokenSource? _streamCancellation;
     private CancellationTokenSource? _updateCancellation;
@@ -64,6 +65,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string _trackArtist = "Start something in Spotify, Chrome or Groove";
+
+    [ObservableProperty]
+    private string _mediaSource = "Windows media";
 
     [ObservableProperty]
     private string _playPauseGlyph = "\uE768";
@@ -182,13 +186,46 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _updateStatus = "Not checked yet";
 
+    // ---- Behaviour --------------------------------------------------------
+
+    [ObservableProperty]
+    private bool _autoHoverExpand = true;
+
+    [ObservableProperty]
+    private int _autoCollapseSeconds = AppSettings.DefaultAutoCollapseSeconds;
+
+    [ObservableProperty]
+    private bool _startupIntroEnabled = true;
+
+    [ObservableProperty]
+    private bool _voiceControlEnabled;
+
+    [ObservableProperty]
+    private bool _isVoiceListening;
+
+    [ObservableProperty]
+    private string _voiceStatus = "Voice is off";
+
+    [ObservableProperty]
+    private bool _isPureOled;
+
+    [ObservableProperty]
+    private string _pcStatus = "Ready";
+
+    /// <summary>Raised when a PC command is accepted so the web layer can animate Neo.</summary>
+    public event EventHandler<PcCommandPlan>? PcActionStarted;
+
+    /// <summary>Raised after a rebind so the window can re-register global shortcuts.</summary>
+    public event EventHandler? HotkeysChanged;
+
     public MainViewModel(
         SettingsService settingsService,
         AiService aiService,
         MediaService mediaService,
         TextCaptureService textCaptureService,
         ClipboardService clipboardService,
-        UpdateService updateService)
+        UpdateService updateService,
+        PcControlService pcControlService)
     {
         _settingsService = settingsService;
         _aiService = aiService;
@@ -196,6 +233,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _textCaptureService = textCaptureService;
         _clipboardService = clipboardService;
         _updateService = updateService;
+        _pcControlService = pcControlService;
 
         Profiles = new ObservableCollection<AiProfileItem>();
         ShelfFiles = new ObservableCollection<ShelfFile>();
@@ -210,6 +248,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         BackgroundOpacity = settings.BackgroundOpacity;
         GlassMode = settings.GlassMode;
         FoleyEnabled = settings.FoleyEnabled;
+        AutoHoverExpand = settings.AutoHoverExpand;
+        AutoCollapseSeconds = settings.AutoCollapseSeconds;
+        StartupIntroEnabled = settings.StartupIntroEnabled;
+        VoiceControlEnabled = settings.VoiceControlEnabled;
+        IsPureOled = settings.GlassMode == GlassModes.PureOled;
 
         LoadProfiles();
         RefreshShellVisuals();
@@ -223,6 +266,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         _mediaService.MediaChanged += OnMediaChanged;
         _clipboardService.HistoryChanged += OnClipboardHistoryChanged;
+        _pcControlService.VoiceStatusChanged += OnVoiceStatusChanged;
+        _pcControlService.PhraseRecognized += OnPhraseRecognized;
 
         if (_mediaService.Current.HasSession)
         {
@@ -244,6 +289,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public bool HasApiKey => ActiveProfileItem?.IsConfigured == true;
 
     public string AppVersionText => "v" + UpdateService.CurrentVersionText;
+
+    /// <summary>Repository the updater resolves at runtime (assembly metadata or git remote).</summary>
+    public string RepositoryUrl => _updateService.RepositoryUrl;
 
     public string UpdateBannerTitle => $"New version {UpdateVersionText} is available!";
 
@@ -517,13 +565,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             TrackTitle = snapshot.Title;
             TrackArtist = artist;
+            MediaSource = string.IsNullOrWhiteSpace(snapshot.SourceName) ? "Windows media" : snapshot.SourceName;
             IdleText = snapshot.Title;
             IdleSubText = artist;
         }
         else
         {
             TrackTitle = "Nothing playing";
-            TrackArtist = "Start something in Spotify, Chrome or Groove";
+            TrackArtist = "Start something in Mochy Desktop Music, Spotify, Chrome or Groove";
+            MediaSource = "Windows media";
             IdleText = "Ready";
             IdleSubText = "Tap Neo · drop a file";
         }
@@ -958,6 +1008,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnGlassModeChanged(string value)
     {
+        IsPureOled = value == GlassModes.PureOled;
+        OnPropertyChanged(nameof(SelectedTheme));
+
         if (_initializing)
         {
             return;
@@ -965,7 +1018,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         _settingsService.Current.GlassMode = value;
         Persist();
-        StatusMessage = value == GlassModes.Light ? "Light quartz glass" : "Dark smoked glass";
+        RefreshShellVisuals();
+        StatusMessage = value switch
+        {
+            GlassModes.Light => "Light quartz glass",
+            GlassModes.PureOled => "Pure OLED — no glass",
+            _ => "Dark smoked glass"
+        };
     }
 
     partial void OnFoleyEnabledChanged(bool value)
@@ -1035,9 +1094,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
             application.Resources["AccentBorderSoft"] = soft;
         }
 
-        var opacity = (byte)Math.Round(Math.Clamp(settings.BackgroundOpacity, 0.35, 1.0) * 255);
-        ShellBackgroundBrush = Frozen(Color.FromArgb(opacity, 0x10, 0x12, 0x16));
-        ShellBorderBrush = Frozen(Color.FromArgb(0x40, color.R, color.G, color.B));
+        if (settings.GlassMode == GlassModes.PureOled)
+        {
+            // Flat OLED: no translucency, no specular pass, just hairline definition.
+            ShellBackgroundBrush = Frozen(Color.FromRgb(0x00, 0x00, 0x00));
+            ShellBorderBrush = Frozen(Color.FromRgb(0x18, 0x18, 0x1B));
+        }
+        else
+        {
+            var opacity = (byte)Math.Round(Math.Clamp(settings.BackgroundOpacity, 0.35, 1.0) * 255);
+            ShellBackgroundBrush = Frozen(Color.FromArgb(opacity, 0x10, 0x12, 0x16));
+            ShellBorderBrush = Frozen(Color.FromArgb(0x40, color.R, color.G, color.B));
+        }
 
         var notch = settings.NotchShape == NotchShapes.Notch;
         IsNotchAttached = notch;
@@ -1474,6 +1542,192 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Persist();
     }
 
+    // ---- Behaviour, theme and keybinds ------------------------------------
+
+    /// <summary>"glass" (smoked), "light" or "pureoled"; bound by the Settings window.</summary>
+    public string SelectedTheme
+    {
+        get => GlassMode;
+        set
+        {
+            if (string.Equals(GlassMode, value, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(value))
+            {
+                return;
+            }
+
+            GlassMode = value;
+            IsPureOled = value == GlassModes.PureOled;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ToggleChatHotkey
+    {
+        get => _settingsService.Current.Keybinds.ToggleChat;
+        set => ApplyKeybind(HotkeyActions.ToggleChat, value);
+    }
+
+    public string CaptureSelectionHotkey
+    {
+        get => _settingsService.Current.Keybinds.CaptureSelection;
+        set => ApplyKeybind(HotkeyActions.CaptureSelection, value);
+    }
+
+    public string ToggleVoiceHotkey
+    {
+        get => _settingsService.Current.Keybinds.ToggleVoice;
+        set => ApplyKeybind(HotkeyActions.ToggleVoice, value);
+    }
+
+    public string ToggleNotchHotkey
+    {
+        get => _settingsService.Current.Keybinds.ToggleNotch;
+        set => ApplyKeybind(HotkeyActions.ToggleNotch, value);
+    }
+
+    /// <summary>Validates, stores and publishes a rebind. Invalid gestures are rejected.</summary>
+    public bool ApplyKeybind(string action, string? gesture)
+    {
+        if (!HotkeyGesture.TryParse(gesture, out var parsed))
+        {
+            StatusMessage = "That shortcut needs a modifier and a key, for example Ctrl+Alt+K.";
+            return false;
+        }
+
+        _settingsService.Current.Keybinds.Set(action, parsed.Display);
+        Persist();
+        NotifyKeybinds();
+        HotkeysChanged?.Invoke(this, EventArgs.Empty);
+        StatusMessage = "Shortcut saved: " + parsed.Display;
+        return true;
+    }
+
+    private void NotifyKeybinds()
+    {
+        OnPropertyChanged(nameof(ToggleChatHotkey));
+        OnPropertyChanged(nameof(CaptureSelectionHotkey));
+        OnPropertyChanged(nameof(ToggleVoiceHotkey));
+        OnPropertyChanged(nameof(ToggleNotchHotkey));
+    }
+
+    [RelayCommand]
+    private void ToggleVoice()
+    {
+        if (!VoiceControlEnabled)
+        {
+            VoiceControlEnabled = true;
+        }
+
+        _pcControlService.ToggleListening();
+        IsVoiceListening = _pcControlService.IsListening;
+        StatusMessage = IsVoiceListening ? "Voice control listening" : "Voice control stopped";
+    }
+
+    /// <summary>Parses and runs a typed or dictated PC command, animating Neo first.</summary>
+    public async Task RunPcCommandAsync(string text)
+    {
+        var plan = _pcControlService.Parse(text);
+
+        PcStatus = plan.Label;
+
+        if (plan.Kind == PcCommandKind.Unknown)
+        {
+            StatusMessage = plan.Label;
+            return;
+        }
+
+        PcActionStarted?.Invoke(this, plan);
+
+        var result = await _pcControlService.ExecuteAsync(plan).ConfigureAwait(true);
+        PcStatus = result.Message;
+        StatusMessage = result.Message;
+    }
+
+    private void OnVoiceStatusChanged(object? sender, string message)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(new Action(() => OnVoiceStatusChanged(sender, message)));
+            return;
+        }
+
+        VoiceStatus = message;
+        IsVoiceListening = _pcControlService.IsListening;
+        StatusMessage = message;
+    }
+
+    private void OnPhraseRecognized(object? sender, string phrase)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(new Action(() => OnPhraseRecognized(sender, phrase)));
+            return;
+        }
+
+        Prompt = phrase;
+        _ = RunPcCommandAsync(phrase);
+    }
+
+    partial void OnAutoHoverExpandChanged(bool value)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        _settingsService.Current.AutoHoverExpand = value;
+        Persist();
+    }
+
+    partial void OnAutoCollapseSecondsChanged(int value)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        var clamped = Math.Clamp(value, AppSettings.MinAutoCollapseSeconds, AppSettings.MaxAutoCollapseSeconds);
+
+        if (clamped != value)
+        {
+            AutoCollapseSeconds = clamped;
+            return;
+        }
+
+        _settingsService.Current.AutoCollapseSeconds = clamped;
+        Persist();
+    }
+
+    partial void OnStartupIntroEnabledChanged(bool value)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        _settingsService.Current.StartupIntroEnabled = value;
+        Persist();
+    }
+
+    partial void OnVoiceControlEnabledChanged(bool value)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        _settingsService.Current.VoiceControlEnabled = value;
+
+        if (!value && _pcControlService.IsListening)
+        {
+            _pcControlService.StopListening();
+        }
+
+        Persist();
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -1493,5 +1747,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         _mediaService.MediaChanged -= OnMediaChanged;
         _clipboardService.HistoryChanged -= OnClipboardHistoryChanged;
+        _pcControlService.VoiceStatusChanged -= OnVoiceStatusChanged;
+        _pcControlService.PhraseRecognized -= OnPhraseRecognized;
+        _pcControlService.StopListening();
     }
 }

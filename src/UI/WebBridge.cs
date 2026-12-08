@@ -59,6 +59,7 @@ public sealed class WebBridge : IDisposable
         _pushTimer.Tick += OnPushTick;
 
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _viewModel.PcActionStarted += OnPcActionStarted;
         _viewModel.ShelfFiles.CollectionChanged += OnCollectionChanged;
         _viewModel.ClipboardItems.CollectionChanged += OnCollectionChanged;
         _viewModel.Profiles.CollectionChanged += OnCollectionChanged;
@@ -71,6 +72,12 @@ public sealed class WebBridge : IDisposable
 
     /// <summary>Raised when a shelf row should start a native file drag so it can be dropped into Explorer.</summary>
     public event Action<string>? FileDragRequested;
+
+    /// <summary>Raised when the web layer asks for the dedicated Settings window.</summary>
+    public event Action? SettingsRequested;
+
+    /// <summary>Raised when the chat header's pop-out button is pressed.</summary>
+    public event Action? ChatDetachRequested;
 
     /// <summary>True while the expanded workspace is open, mirrored from the web layer.</summary>
     public bool IsExpanded { get; private set; }
@@ -391,6 +398,31 @@ public sealed class WebBridge : IDisposable
                 Application.Current?.Shutdown();
                 break;
 
+            case "open-settings":
+                SettingsRequested?.Invoke();
+                break;
+
+            case "chat-detach":
+                ChatDetachRequested?.Invoke();
+                break;
+
+            case "voice-toggle":
+                _viewModel.ToggleVoiceCommand.Execute(null);
+                break;
+
+            case "voice-enabled":
+                _viewModel.VoiceControlEnabled = ReadBool(payload, "enabled", !_viewModel.VoiceControlEnabled);
+                break;
+
+            case "pc-command":
+                var command = ReadString(payload, "text") ?? string.Empty;
+                _ = _viewModel.RunPcCommandAsync(command);
+                break;
+
+            case "behavior":
+                ApplyBehavior(payload);
+                break;
+
         }
 
         _dirty = true;
@@ -506,6 +538,42 @@ public sealed class WebBridge : IDisposable
         _viewModel.StatusMessage = item.Name + " profile saved";
     }
 
+    private void ApplyBehavior(JsonElement payload)
+    {
+        if (payload.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        if (payload.TryGetProperty("autoCollapseSeconds", out var seconds) && seconds.TryGetInt32(out var value))
+        {
+            _viewModel.AutoCollapseSeconds = value;
+        }
+
+        if (payload.TryGetProperty("autoHoverExpand", out var hover) &&
+            hover.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            _viewModel.AutoHoverExpand = hover.GetBoolean();
+        }
+    }
+
+    private void OnPcActionStarted(object? sender, PcCommandPlan plan)
+    {
+        Post(new
+        {
+            type = "pc-action",
+            payload = new
+            {
+                kind = plan.Kind.ToString(),
+                label = plan.Label,
+                argument = plan.Argument,
+                fromDesktop = plan.FoundOnDesktop,
+                x = plan.IconX,
+                y = plan.IconY
+            }
+        });
+    }
+
     private void ApplyAppearance(JsonElement payload)
     {
         switch ((ReadString(payload, "shape") ?? string.Empty).Trim().ToLowerInvariant())
@@ -595,9 +663,12 @@ public sealed class WebBridge : IDisposable
         var glass = ReadString(payload, "glass");
         if (!string.IsNullOrWhiteSpace(glass))
         {
-            _viewModel.GlassMode = string.Equals(glass, GlassModes.Light, StringComparison.OrdinalIgnoreCase)
-                ? GlassModes.Light
-                : GlassModes.Dark;
+            _viewModel.GlassMode = glass.Trim().ToLowerInvariant() switch
+            {
+                GlassModes.Light => GlassModes.Light,
+                GlassModes.PureOled => GlassModes.PureOled,
+                _ => GlassModes.Dark
+            };
         }
 
         if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("foley", out var foley) &&
@@ -781,7 +852,8 @@ public sealed class WebBridge : IDisposable
                 available = _viewModel.IsMediaAvailable,
                 playing = _viewModel.IsMediaPlaying,
                 title = _viewModel.TrackTitle,
-                artist = _viewModel.TrackArtist
+                artist = _viewModel.TrackArtist,
+                source = _viewModel.MediaSource
             },
             provider = new
             {
@@ -820,6 +892,22 @@ public sealed class WebBridge : IDisposable
                 meta = entry.MetaText
             }),
             clipboardEnabled = _viewModel.ClipboardHistoryEnabled,
+            behavior = new
+            {
+                autoHoverExpand = _viewModel.AutoHoverExpand,
+                autoCollapseSeconds = _viewModel.AutoCollapseSeconds,
+                pureOled = _viewModel.IsPureOled
+            },
+            voice = new
+            {
+                enabled = _viewModel.VoiceControlEnabled,
+                listening = _viewModel.IsVoiceListening,
+                status = _viewModel.VoiceStatus
+            },
+            pc = new
+            {
+                status = _viewModel.PcStatus
+            },
             appearance = new
             {
                 shape = settings.NotchShape,
@@ -929,6 +1017,7 @@ public sealed class WebBridge : IDisposable
         _pushTimer.Tick -= OnPushTick;
 
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _viewModel.PcActionStarted -= OnPcActionStarted;
         _viewModel.ShelfFiles.CollectionChanged -= OnCollectionChanged;
         _viewModel.ClipboardItems.CollectionChanged -= OnCollectionChanged;
         _viewModel.Profiles.CollectionChanged -= OnCollectionChanged;

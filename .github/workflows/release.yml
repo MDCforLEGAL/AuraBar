@@ -119,16 +119,26 @@ jobs:
             --self-contained false `
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
             -p:DebugType=None `
             -p:DebugSymbols=false `
             -o publish
 
-      - name: Name release asset
+      - name: Name and verify release asset
         shell: pwsh
         run: |
           $exe = Get-ChildItem -Path publish -Filter *.exe | Select-Object -First 1
           if (-not $exe) { throw "dotnet publish produced no executable." }
           Copy-Item -Path $exe.FullName -Destination "publish/AuraBar-win-x64.exe" -Force
+
+          $asset = Get-Item "publish/AuraBar-win-x64.exe"
+          if ($asset.Length -lt 500KB) {
+            throw "AuraBar-win-x64.exe is only $($asset.Length) bytes; the single-file bundle looks incomplete."
+          }
+
+          # The updater downloads exactly this name, so a mismatch would strand existing installs.
+          if ($asset.Name -ne "AuraBar-win-x64.exe") { throw "Unexpected asset name: $($asset.Name)" }
+
           Get-ChildItem -Path publish | Format-Table Name, Length
 
       - name: Create GitHub release

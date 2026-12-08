@@ -103,6 +103,11 @@
         <stop offset="42%" stop-color="#3B82F6" />
         <stop offset="100%" stop-color="#1D4ED8" />
       </radialGradient>
+      <radialGradient id="nb-neo-rage" cx="32%" cy="26%" r="78%">
+        <stop offset="0%" stop-color="#FCA5A5" />
+        <stop offset="42%" stop-color="#EF4444" />
+        <stop offset="100%" stop-color="#991B1B" />
+      </radialGradient>
       <radialGradient id="nb-neo-spec" cx="50%" cy="50%" r="50%">
         <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9" />
         <stop offset="60%" stop-color="#E8F4FF" stop-opacity="0.35" />
@@ -147,6 +152,12 @@
           <g id="squintEyes" opacity="0">
             <path d="M-8.6 -0.6 q3.5 -4.9 7 0" stroke="#0A0A0C" stroke-width="2.5" fill="none" stroke-linecap="round" />
             <path d="M1.6 -0.6 q3.5 -4.9 7 0" stroke="#0A0A0C" stroke-width="2.5" fill="none" stroke-linecap="round" />
+          </g>
+          <g id="angryEyes" opacity="0">
+            <path d="M-9 -4.5 L-2.5 -1 L-9 2.5" stroke="#0A0A0C" stroke-width="2.8" fill="none"
+                  stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M9 -4.5 L2.5 -1 L9 2.5" stroke="#0A0A0C" stroke-width="2.8" fill="none"
+                  stroke-linecap="round" stroke-linejoin="round" />
           </g>
         </g>
 
@@ -217,6 +228,8 @@
           <span id="headStatus" class="tiny">ready</span>
         </div>
         <div class="head-right">
+          <button class="icon-btn" id="micBtn" data-action="voice-toggle" title="Voice control">🎙</button>
+          <button class="icon-btn" data-action="open-settings" title="Open settings">⚙</button>
           <button class="icon-btn" data-action="capture" title="Capture selection">⌖</button>
           <button class="icon-btn" data-action="close" title="Close">✕</button>
         </div>
@@ -244,6 +257,7 @@
               <span id="chatSub" class="tiny">ready</span>
             </div>
             <button class="icon-btn" data-action="chat-new" title="New chat">＋</button>
+            <button class="icon-btn" data-action="chat-detach" title="Pop out into its own window">⧉</button>
             <button class="icon-btn" id="historyBtn" data-action="chat-history" title="Chat history">☰</button>
           </div>
 
@@ -328,6 +342,7 @@
 
         <section class="pane" data-pane="settings">
           <div class="settings-scroll">
+            <button class="mini accent wide-settings" data-action="open-settings">Open full settings window</button>
             <div class="field-label">Provider</div>
             <div class="row tight">
               <select id="profileSelect" class="input grow"></select>

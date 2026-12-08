@@ -69,6 +69,7 @@ const el = {
   mascot: $('#mascot'),
   neoEyes: $('#neoEyes'),
   neoEyesSquint: $('#squintEyes'),
+  angryEyes: $('#angryEyes'),
   neoAura: $('#neoAura'),
   neoRipple: $('#neoRipple'),
   neoBody: $('#neoBody'),
@@ -90,6 +91,7 @@ const el = {
   providerDot: $('#providerDot'),
   providerName: $('#providerName'),
   headDot: $('#headDot'),
+  micBtn: $('#micBtn'),
   headProvider: $('#headProvider'),
   headStatus: $('#headStatus'),
   panel: $('#panel'),
@@ -166,6 +168,9 @@ const DEFAULT_STATE = {
   },
   update: { available: false, visible: false, version: '', status: 'Not checked yet', busy: false },
   volume: { value: 50, muted: false, available: true },
+  behavior: { autoHoverExpand: true, autoCollapseSeconds: 4, pureOled: false },
+  voice: { enabled: false, listening: false, status: 'Voice is off' },
+  pc: { status: 'Ready' },
   dragging: false,
 };
 
@@ -208,6 +213,10 @@ const neo = {
   pointerX: 210,
   pointerY: 70,
 };
+
+// Anti-spam: five clicks inside two seconds wakes the angry Neo.
+const spam = { clicks: [], raging: false, warnedAt: 0, timer: 0 };
+let collapseTimer = 0;
 
 // ---------------------------------------------------------------------------
 // Conversation state
@@ -260,6 +269,9 @@ webview?.addEventListener('message', (event) => {
     if (data.payload?.id && data.payload.id === chat.id && data.payload.title) {
       chat.title = data.payload.title;
     }
+  } else if (data.type === 'pc-action') {
+    showBubble(data.payload?.label || 'Working on it…');
+    foley.pop(640, 0.09, 0.045);
   }
 });
 
@@ -462,6 +474,9 @@ function applyState(next) {
     appearance: { ...S.appearance, ...(next.appearance || {}) },
     update: { ...S.update, ...(next.update || {}) },
     volume: { ...S.volume, ...(next.volume || {}) },
+    behavior: { ...S.behavior, ...(next.behavior || {}) },
+    voice: { ...S.voice, ...(next.voice || {}) },
+    pc: { ...S.pc, ...(next.pc || {}) },
     profiles: Array.isArray(next.profiles) ? next.profiles : S.profiles,
     files: Array.isArray(next.files) ? next.files : S.files,
     clips: Array.isArray(next.clips) ? next.clips : S.clips,
@@ -470,6 +485,7 @@ function applyState(next) {
   window.__GOO_SOUND__ = S.appearance.foley === true;
 
   applyAppearance(S.appearance);
+  syncBehavior();
   syncProvider();
   syncIdle();
   syncAi(previous);
@@ -494,6 +510,17 @@ function applyState(next) {
   if (!initialized) {
     initialized = true;
     sendResize();
+  }
+}
+
+function syncBehavior() {
+  document.body.classList.toggle('voice-listening', S.voice.listening === true);
+  document.body.classList.toggle('pure-oled', S.appearance.glass === 'pureoled');
+
+  if (S.voice.listening) {
+    el.micBtn?.classList.add('active');
+  } else {
+    el.micBtn?.classList.remove('active');
   }
 }
 
@@ -537,6 +564,10 @@ function syncIdle() {
 
   el.idleTitle.textContent = title;
   el.idleSub.textContent = sub;
+
+  // Empty shelf/clipboard keep their lenses hidden instead of padding the idle bar.
+  document.body.classList.toggle('shelf-empty', !Array.isArray(S.files) || S.files.length === 0);
+  document.body.classList.toggle('clips-empty', !Array.isArray(S.clips) || S.clips.length === 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -924,8 +955,11 @@ function syncClips(previous) {
 function syncMedia(previous) {
   el.mediaTitle.textContent = S.media.available ? (S.media.title || 'Playing') : 'Nothing playing';
   el.mediaArtist.textContent = S.media.available
-    ? (S.media.artist || 'Windows media session')
-    : 'Start something in Spotify, Chrome or Groove';
+    ? (S.media.artist || S.media.source || 'Windows media session')
+    : 'Start something in Mochy Desktop Music, Spotify, Chrome or Groove';
+
+  // Zero-clutter: the equalizer and media module vanish with no active session.
+  document.body.classList.toggle('no-media', !S.media.available);
   el.playBtn.textContent = S.media.playing ? '❚❚' : '▶';
 
   if (S.media.playing !== previous.media.playing) {
@@ -961,14 +995,23 @@ function syncUpdate(previous) {
 function applyAppearance(appearance) {
   const accent = ACCENTS[appearance.accent] || ACCENTS.cyber;
   const light = appearance.glass === 'light';
+  const pure = appearance.glass === 'pureoled';
 
   document.documentElement.style.setProperty('--accent', accent);
   document.documentElement.style.setProperty('--accent-soft', hexToRgba(accent, 0.26));
 
   el.body.classList.toggle('light', light);
+  el.body.classList.toggle('pure-oled', pure);
 
-  el.bodyPath.setAttribute('fill', light ? 'url(#nb-body-light)' : 'url(#nb-body-dark)');
-  el.bodyPath.setAttribute('opacity', String(0.62 + (appearance.opacity ?? 0.92) * 0.38));
+  el.bodyPath.setAttribute('fill', pure ? '#000000' : light ? 'url(#nb-body-light)' : 'url(#nb-body-dark)');
+  if (pure) {
+    el.bodyPath.setAttribute('stroke', '#18181B');
+    el.bodyPath.setAttribute('stroke-width', '1');
+  } else {
+    el.bodyPath.removeAttribute('stroke');
+    el.bodyPath.removeAttribute('stroke-width');
+  }
+  el.bodyPath.setAttribute('opacity', pure ? '1' : String(0.62 + (appearance.opacity ?? 0.92) * 0.38));
   el.crown.setAttribute('fill', light ? 'url(#nb-crown-light)' : 'url(#nb-crown-dark)');
   el.bevel.setAttribute('stroke', light ? 'url(#nb-specular-light)' : 'url(#nb-specular-dark)');
 
@@ -1041,6 +1084,11 @@ function hexToRgba(hex, alpha) {
 // Panel
 // ---------------------------------------------------------------------------
 function openPanel(tab = 'ai') {
+  if (tab === 'settings') {
+    post('open-settings');
+    return;
+  }
+
   if (!expanded) {
     expanded = true;
     bloomWanted = false;
@@ -1083,6 +1131,11 @@ function closePanel() {
 }
 
 function selectTab(tab, notify = true) {
+  if (tab === 'settings') {
+    post('open-settings');
+    return;
+  }
+
   activeTab = tab;
   tabIntentAt = performance.now();
 
@@ -1647,8 +1700,11 @@ function animateNeo(now, mascotX, mascotY) {
     blinkScale = 1;
   }
 
-  el.neoEyes.setAttribute('opacity', petting ? '0' : '1');
-  el.neoEyesSquint.setAttribute('opacity', petting ? '1' : '0');
+  const raging = spam.raging;
+
+  el.neoEyes.setAttribute('opacity', raging || petting ? '0' : '1');
+  el.neoEyesSquint.setAttribute('opacity', raging ? '0' : petting ? '1' : '0');
+  el.angryEyes?.setAttribute('opacity', raging ? '1' : '0');
   el.neoEyes.setAttribute('transform',
     `translate(${lookX.toFixed(2)},${lookY.toFixed(2)}) rotate(${tilt.toFixed(2)}) ` +
     `scale(1,${(blinkScale * widen).toFixed(3)})`);
@@ -1674,9 +1730,11 @@ function animateNeo(now, mascotX, mascotY) {
     el.rings.setAttribute('opacity', '0');
   }
 
-  el.neoBody.style.filter = thinking
-    ? 'drop-shadow(0 0 6px rgba(96, 165, 250, 0.55))'
-    : '';
+  el.neoBody.style.filter = raging
+    ? 'drop-shadow(0 0 10px rgba(239, 68, 68, 0.85))'
+    : thinking
+      ? 'drop-shadow(0 0 6px rgba(96, 165, 250, 0.55))'
+      : '';
 
   updateChatNeo(thinking, petting, blinking, dragging);
 }
@@ -1747,19 +1805,93 @@ document.addEventListener('pointermove', (event) => {
 });
 
 el.app.addEventListener('pointerenter', () => {
+  clearTimeout(collapseTimer);
+
   if (!expanded) {
     bloomWanted = true;
     foley.click(2100, 0.018);
+
+    // Hover-to-open: no click required for the idle notch.
+    if (S.behavior.autoHoverExpand !== false) {
+      window.setTimeout(() => {
+        if (!expanded) {
+          openPanel('ai');
+        }
+      }, 150);
+    }
   }
 });
 
 el.app.addEventListener('pointerleave', () => {
   if (!expanded) {
     bloomWanted = false;
+    return;
   }
+
+  scheduleAutoCollapse();
 });
 
+function scheduleAutoCollapse() {
+  clearTimeout(collapseTimer);
+
+  if (!expanded) {
+    return;
+  }
+
+  const seconds = clamp(Number(S.behavior.autoCollapseSeconds) || 4, 2, 15);
+
+  collapseTimer = window.setTimeout(() => {
+    // AI streaming (or a detached conversation) keeps the notch open.
+    if (expanded && S.ai.streaming !== true && !chat.awaiting && !chat.historyOpen) {
+      closePanel();
+    }
+  }, seconds * 1000);
+}
+
+function enterRage() {
+  spam.raging = true;
+  spam.warnedAt = performance.now();
+  document.body.classList.add('neo-rage');
+  el.neoBody.setAttribute('fill', 'url(#nb-neo-rage)');
+  neo.petUntil = 0;
+  neo.rippleAt = performance.now();
+  bounce.bump(-70);
+  showBubble("Stop spamming me! Do it again and I'm closing the app!");
+  foley.pop(260, 0.14, 0.06);
+
+  clearTimeout(spam.timer);
+  spam.timer = window.setTimeout(leaveRage, 7000);
+}
+
+function leaveRage() {
+  if (!spam.raging) {
+    return;
+  }
+
+  spam.raging = false;
+  spam.clicks = [];
+  document.body.classList.remove('neo-rage');
+  el.neoBody.setAttribute('fill', 'url(#nb-neo-body)');
+  hideBubble();
+}
+
 function petNeo() {
+  const now = performance.now();
+
+  spam.clicks = spam.clicks.filter((at) => now - at < 2000);
+  spam.clicks.push(now);
+
+  // The warning is the last chance: the next click closes AuraBar.
+  if (spam.raging) {
+    post('exit');
+    return;
+  }
+
+  if (spam.clicks.length >= 5) {
+    enterRage();
+    return;
+  }
+
   const lines = {
     calm: 'Hello. Drop files or press Alt + Space.',
     playful: 'Coucou! Ask me anything, or shall I hold some files?',
@@ -1770,8 +1902,8 @@ function petNeo() {
     bloomWanted = true;
   }
 
-  neo.petUntil = performance.now() + 800;
-  neo.rippleAt = performance.now();
+  neo.petUntil = now + 800;
+  neo.rippleAt = now;
   bounce.bump(-95);
   showBubble(lines[S.appearance.personality] || lines.playful);
   foley.pop(560, 0.09, 0.05);
@@ -1801,6 +1933,18 @@ el.askForm.addEventListener('submit', (event) => {
   const prompt = el.promptInput.value.trim();
   if (!prompt) {
     foley.click(900, 0.02);
+    return;
+  }
+
+  // Text PC control: "!open Chrome" or a plain imperative like "open Chrome".
+  const command = /^(?:\/cmd|!|cmd:)\s*(.+)$/i.exec(prompt);
+  const imperative = !command && /^(open|launch|start|run|search files|find file|find|volume|mute|lock|sleep|play|pause|next track|previous track|çal|çalıştır|başlat|kilitle|uyku)/i.test(prompt);
+
+  if (command || imperative) {
+    appendUserMessage(prompt);
+    post('pc-command', { text: command ? command[1] : prompt });
+    el.promptInput.value = '';
+    foley.pop(640, 0.09, 0.045);
     return;
   }
 
@@ -2137,6 +2281,21 @@ document.addEventListener('click', (event) => {
     case 'exit':
       post('exit');
       break;
+
+    case 'voice-toggle':
+      post('voice-toggle');
+      showBubble(S.voice.listening ? 'Voice control stopping…' : 'Listening for a command…');
+      break;
+
+    case 'open-settings':
+      post('open-settings');
+      break;
+
+    case 'chat-detach':
+      post('chat-detach');
+      closePanel();
+      showBubble('Chat popped out');
+      break;
   }
 });
 
@@ -2173,6 +2332,7 @@ document.addEventListener('keydown', (event) => {
 // Boot
 // ---------------------------------------------------------------------------
 applyAppearance(S.appearance);
+syncBehavior();
 syncProvider();
 syncIdle();
 syncSettingsUi();

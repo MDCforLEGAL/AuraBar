@@ -4,8 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -63,56 +65,87 @@ public sealed class UpdateCheckResult
 
 /// <summary>
 /// Checks the public GitHub Releases feed for a newer AuraBar build, downloads the release
-/// executable into %TEMP% and replaces the running binary through a detached PowerShell helper.
-/// All network and filesystem failures are reported as results or exceptions the caller can
-/// surface, so a missing connection or an exhausted API quota never crashes the bar.
+/// executable into %TEMP% and replaces the running binary through a detached PowerShell helper
+/// (with a CMD copy as a last resort). The repository is resolved from assembly metadata or
+/// the git remote so a fork or a renamed account keeps working without a code change.
 /// </summary>
 public sealed class UpdateService
 {
-    public const string RepoOwner = "MDCforLEGAL";
-    public const string RepoName = "AuraBar";
     public const string AssetFileName = "AuraBar-win-x64.exe";
     public const string ProcessFileName = "AuraBar.exe";
 
-    private const string LatestReleaseApiUrl =
-        "https://api.github.com/repos/" + RepoOwner + "/" + RepoName + "/releases/latest";
-
-    private const string UserAgent =
-        "AuraBar-Updater/1.0 (+https://github.com/" + RepoOwner + "/" + RepoName + ")";
+    private const string FallbackOwner = "MDCforLEGAL";
+    private const string FallbackName = "AuraBar";
 
     private const string InstallerScript = """
-param([string]$Source, [string]$Target)
+param([string]$Source, [string]$Target, [int]$ProcessId)
 
 $ErrorActionPreference = 'SilentlyContinue'
-Start-Sleep -Milliseconds 1200
+
+# Wait for the running AuraBar to exit so its image is no longer locked.
+for ($i = 0; $i -lt 240; $i++) {
+    $running = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+    if (-not $running) { break }
+    Start-Sleep -Milliseconds 250
+}
 
 $copied = $false
-for ($attempt = 0; $attempt -lt 60; $attempt++) {
+for ($attempt = 0; $attempt -lt 80; $attempt++) {
     try {
-        Copy-Item -LiteralPath $Source -Destination $Target -Force
+        Copy-Item -LiteralPath $Source -Destination $Target -Force -ErrorAction Stop
         $copied = $true
         break
     }
     catch {
+        Start-Sleep -Milliseconds 400
+    }
+}
+
+if (-not $copied) {
+    # CMD fallback: copy.exe can succeed where Copy-Item is refused by a lingering lock.
+    for ($attempt = 0; $attempt -lt 40; $attempt++) {
+        $null = cmd.exe /c "copy /Y `"$Source`" `"$Target`" >nul 2>&1"
+        if ($LASTEXITCODE -eq 0) { $copied = $true; break }
         Start-Sleep -Milliseconds 500
     }
 }
 
 if ($copied) {
-    Start-Process -FilePath $Target
+    Start-Process -FilePath $Target -WorkingDirectory (Split-Path -Parent $Target)
 }
 
+Remove-Item -LiteralPath $Source -Force
 Remove-Item -LiteralPath $PSCommandPath -Force
 """;
 
     private static readonly HttpClient Client = CreateClient();
     private static readonly Version Current = ReadCurrentVersion();
 
+    private readonly string _owner;
+    private readonly string _repo;
+
+    public UpdateService()
+    {
+        (_owner, _repo) = ResolveRepository();
+    }
+
     /// <summary>Version of the running assembly, normalised to four parts.</summary>
     public static Version CurrentVersion => Current;
 
     /// <summary>Running version formatted without the revision, for example "1.0.0".</summary>
     public static string CurrentVersionText => Current.ToString(3);
+
+    /// <summary>Resolved upgrade repository owner.</summary>
+    public string RepositoryOwner => _owner;
+
+    /// <summary>Resolved upgrade repository name.</summary>
+    public string RepositoryName => _repo;
+
+    /// <summary>Public URL of the repository the updater is bound to.</summary>
+    public string RepositoryUrl => "https://github.com/" + _owner + "/" + _repo;
+
+    private string LatestReleaseApiUrl =>
+        "https://api.github.com/repos/" + _owner + "/" + _repo + "/releases/latest";
 
     /// <summary>Queries the latest GitHub release and compares its tag with the running version.</summary>
     public async Task<UpdateCheckResult> CheckForUpdatesAsync(CancellationToken cancellationToken)
@@ -189,7 +222,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
         }
     }
 
-    /// <summary>Downloads the release executable to %TEMP%\AuraBar_update.exe.</summary>
+    /// <summary>Downloads the release executable into a unique file in %TEMP%.</summary>
     /// <returns>The full path of the downloaded file.</returns>
     public async Task<string> DownloadUpdateAsync(
         UpdateInfo update,
@@ -201,12 +234,15 @@ Remove-Item -LiteralPath $PSCommandPath -Force
             throw new InvalidOperationException("The release does not expose a downloadable executable.");
         }
 
-        var destination = Path.Combine(Path.GetTempPath(), "AuraBar_update.exe");
+        var destination = Path.Combine(
+            Path.GetTempPath(),
+            "AuraBar_update_" + Guid.NewGuid().ToString("N")[..8] + ".exe");
 
         try
         {
+            using var request = new HttpRequestMessage(HttpMethod.Get, update.DownloadUrl);
             using var response = await Client
-                .GetAsync(update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
 
             response.EnsureSuccessStatusCode();
@@ -240,6 +276,18 @@ Remove-Item -LiteralPath $PSCommandPath -Force
             if (receivedBytes < 4096)
             {
                 throw new IOException("The downloaded update looks incomplete.");
+            }
+
+            // A PE image starts with "MZ"; this catches an HTML error page saved as .exe.
+            await using (var check = File.OpenRead(destination))
+            {
+                var header = new byte[2];
+                var read = await check.ReadAsync(header, cancellationToken).ConfigureAwait(false);
+
+                if (read < 2 || header[0] != (byte)'M' || header[1] != (byte)'Z')
+                {
+                    throw new InvalidDataException("The downloaded file is not a Windows executable.");
+                }
             }
 
             return destination;
@@ -278,7 +326,8 @@ Remove-Item -LiteralPath $PSCommandPath -Force
             FileName = "powershell.exe",
             Arguments =
                 "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" +
-                scriptPath + "\" -Source \"" + downloadedPath + "\" -Target \"" + target + "\"",
+                scriptPath + "\" -Source \"" + downloadedPath + "\" -Target \"" + target +
+                "\" -ProcessId " + Environment.ProcessId,
             UseShellExecute = false,
             CreateNoWindow = true,
             WorkingDirectory = Path.GetTempPath()
@@ -292,8 +341,9 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 
     private static HttpClient CreateClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(
+            "AuraBar-Updater/" + CurrentVersionText + " (+" + ResolveRepositoryUrl() + ")");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
         return client;
@@ -359,10 +409,17 @@ Remove-Item -LiteralPath $PSCommandPath -Force
             }
         }
 
+        var displayTag = tag.Trim();
+
+        if (!displayTag.StartsWith('v') && !displayTag.StartsWith('V'))
+        {
+            displayTag = "v" + version.ToString(3);
+        }
+
         return new UpdateInfo
         {
             Version = version,
-            TagName = "v" + version.ToString(3),
+            TagName = displayTag,
             DownloadUrl = downloadUrl,
             ReleaseUrl = ReadString(root, "html_url")
         };
@@ -384,13 +441,117 @@ Remove-Item -LiteralPath $PSCommandPath -Force
             text = text[..suffixIndex];
         }
 
-        return Version.TryParse(text, out var parsed) ? Normalize(parsed) : null;
+        if (!Version.TryParse(text, out var parsed))
+        {
+            return null;
+        }
+
+        return Normalize(parsed);
     }
 
     private static string ReadString(JsonElement element, string propertyName) =>
         element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString() ?? string.Empty
             : string.Empty;
+
+    /// <summary>
+    /// Resolves owner/name from, in order: assembly metadata (RepositoryUrl), an environment
+    /// override, the nearest .git/config remote, then the built-in fallback. This keeps forks
+    /// and renamed accounts working without touching code.
+    /// </summary>
+    private static (string Owner, string Name) ResolveRepository()
+    {
+        foreach (var attribute in typeof(UpdateService).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
+        {
+            if (attribute.Key is "RepositoryUrl" or "GitHubRepository" &&
+                TryParseGitHubUrl(attribute.Value, out var owner, out var name))
+            {
+                return (owner, name);
+            }
+        }
+
+        var overrideUrl = Environment.GetEnvironmentVariable("AURABAR_REPOSITORY_URL");
+
+        if (TryParseGitHubUrl(overrideUrl, out var envOwner, out var envName))
+        {
+            return (envOwner, envName);
+        }
+
+        var fromGit = TryReadGitRemote();
+
+        if (fromGit is { } remote)
+        {
+            return remote;
+        }
+
+        return (FallbackOwner, FallbackName);
+    }
+
+    private static string ResolveRepositoryUrl()
+    {
+        var (owner, name) = ResolveRepository();
+        return "https://github.com/" + owner + "/" + name;
+    }
+
+    private static bool TryParseGitHubUrl(string? url, out string owner, out string name)
+    {
+        owner = string.Empty;
+        name = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        var match = Regex.Match(
+            url,
+            @"github\.com[/:]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#]|$)",
+            RegexOptions.IgnoreCase);
+
+        if (!match.Success)
+        {
+            return false;
+        }
+
+        owner = match.Groups[1].Value;
+        name = match.Groups[2].Value;
+        return owner.Length > 0 && name.Length > 0;
+    }
+
+    private static (string Owner, string Name)? TryReadGitRemote()
+    {
+        try
+        {
+            var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+            for (var depth = 0; depth < 6 && directory is not null; depth++)
+            {
+                var configPath = Path.Combine(directory.FullName, ".git", "config");
+
+                if (File.Exists(configPath))
+                {
+                    var text = File.ReadAllText(configPath);
+                    var match = Regex.Match(
+                        text,
+                        @"\[remote ""origin""\][^\[]*?url\s*=\s*(\S+)",
+                        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+                    if (match.Success && TryParseGitHubUrl(match.Groups[1].Value, out var owner, out var name))
+                    {
+                        return (owner, name);
+                    }
+                }
+
+                directory = directory.Parent;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("AuraBar could not read the git remote: " + ex.Message);
+        }
+
+        return null;
+    }
 
     private static string? ResolveCurrentExecutable()
     {

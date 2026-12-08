@@ -26,7 +26,7 @@ public sealed class SettingsService
     {
         AccentThemes.Cyber, AccentThemes.Amber, AccentThemes.DeepSeek, AccentThemes.Emerald, AccentThemes.Stealth
     };
-    private static readonly string[] ValidGlassModes = { GlassModes.Dark, GlassModes.Light };
+    private static readonly string[] ValidGlassModes = { GlassModes.Dark, GlassModes.Light, GlassModes.PureOled };
     private static readonly string[] ValidPersonalities =
     {
         MascotPersonalities.Calm, MascotPersonalities.Playful, MascotPersonalities.Chatty
@@ -205,6 +205,28 @@ public sealed class SettingsService
 
         settings.BackgroundOpacity = Math.Clamp(settings.BackgroundOpacity, 0.35, 1.0);
 
+        // Pure OLED is opaque by definition; keep the glass opacity for when it returns.
+        if (settings.GlassMode == GlassModes.PureOled)
+        {
+            settings.BackgroundOpacity = 1.0;
+        }
+
+        settings.AutoCollapseSeconds = Math.Clamp(
+            settings.AutoCollapseSeconds,
+            AppSettings.MinAutoCollapseSeconds,
+            AppSettings.MaxAutoCollapseSeconds);
+
+        settings.Keybinds ??= new KeybindSettings();
+
+        // Drop unparseable bindings instead of registering a shortcut with no key.
+        settings.Keybinds.ToggleChat = NormalizeGesture(settings.Keybinds.ToggleChat, "Alt+Space");
+        settings.Keybinds.CaptureSelection = NormalizeGesture(settings.Keybinds.CaptureSelection, "Alt+Shift+S");
+        settings.Keybinds.ToggleVoice = NormalizeGesture(settings.Keybinds.ToggleVoice, "Alt+Shift+V");
+        settings.Keybinds.ToggleNotch = NormalizeGesture(settings.Keybinds.ToggleNotch, "Alt+Shift+H");
+
         return settings;
     }
+
+    private static string NormalizeGesture(string? gesture, string fallback) =>
+        Core.HotkeyGesture.TryParse(gesture, out var parsed) ? parsed.Display : fallback;
 }

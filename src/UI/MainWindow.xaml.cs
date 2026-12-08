@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
@@ -29,6 +30,9 @@ public partial class MainWindow : Window
     private readonly Services.ChatHistoryService _chatHistoryService;
     private HotkeyManager? _hotkeys;
     private WebBridge? _bridge;
+    private SettingsWindow? _settingsWindow;
+    private AiChatWindow? _chatWindow;
+    private PcActionOverlayWindow? _pcOverlay;
     private bool _disposed;
 
     public MainWindow(
@@ -51,6 +55,7 @@ public partial class MainWindow : Window
         Height = IdleHeight;
 
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _viewModel.PcActionStarted += OnPcActionStarted;
         SizeChanged += OnWindowSizeChanged;
         Loaded += OnWindowLoaded;
         Closed += OnWindowClosed;
@@ -63,10 +68,77 @@ public partial class MainWindow : Window
         var handle = new WindowInteropHelper(this).Handle;
         _hotkeys = new HotkeyManager(handle);
 
-        if (!_hotkeys.TryRegister(NativeMethods.ModAlt, NativeMethods.VkSpace, OnHotkeyPressed))
+        RegisterHotkeys();
+        _viewModel.HotkeysChanged += OnHotkeysChanged;
+    }
+
+    /// <summary>Registers all four rebindable shortcuts from the current settings.</summary>
+    private void RegisterHotkeys()
+    {
+        if (_hotkeys is null)
         {
-            _viewModel.StatusMessage = "Alt + Space is already registered by another app.";
+            return;
         }
+
+        var keybinds = _settingsService.Current.Keybinds;
+        var bindings = new List<(string, HotkeyGesture, Action)>();
+
+        AddBinding(bindings, "Toggle AI chat", keybinds.ToggleChat, OnHotkeyPressed);
+        AddBinding(bindings, "Quick capture", keybinds.CaptureSelection, OnCaptureHotkeyPressed);
+        AddBinding(bindings, "Voice control", keybinds.ToggleVoice,
+            () => _viewModel.ToggleVoiceCommand.Execute(null));
+        AddBinding(bindings, "Toggle notch", keybinds.ToggleNotch, OnToggleNotchHotkeyPressed);
+
+        var conflicts = _hotkeys.RegisterAll(bindings);
+
+        if (conflicts.Count > 0)
+        {
+            _viewModel.StatusMessage = "Already in use by another app: " + string.Join(", ", conflicts);
+        }
+    }
+
+    private static void AddBinding(
+        ICollection<(string, HotkeyGesture, Action)> bindings,
+        string name,
+        string gesture,
+        Action callback)
+    {
+        if (HotkeyGesture.TryParse(gesture, out var parsed))
+        {
+            bindings.Add((name, parsed, callback));
+        }
+    }
+
+    private void OnHotkeysChanged(object? sender, EventArgs e) => RegisterHotkeys();
+
+    private async void OnCaptureHotkeyPressed()
+    {
+        try
+        {
+            _viewModel.ActiveTab = NotchTab.Ai;
+            await _viewModel.CaptureSelectionAsync();
+            _bridge?.OpenTab("ai");
+            Activate();
+            Browser.Focus();
+        }
+        catch (Exception ex)
+        {
+            _viewModel.StatusMessage = "Capture hotkey failed: " + ex.Message;
+        }
+    }
+
+    private void OnToggleNotchHotkeyPressed()
+    {
+        if (_viewModel.IsNotchShape)
+        {
+            _viewModel.IsIslandShape = true;
+        }
+        else
+        {
+            _viewModel.IsNotchShape = true;
+        }
+
+        _bridge?.Refresh();
     }
 
     private async void OnWindowLoaded(object sender, RoutedEventArgs e)
@@ -78,6 +150,8 @@ public partial class MainWindow : Window
             _bridge = new WebBridge(Browser, _viewModel, _settingsService, _chatHistoryService);
             _bridge.ResizeRequested += OnBridgeResizeRequested;
             _bridge.FileDragRequested += OnBridgeFileDragRequested;
+            _bridge.SettingsRequested += OnSettingsRequested;
+            _bridge.ChatDetachRequested += OnChatDetachRequested;
             await _bridge.InitializeAsync();
         }
         catch (Exception ex)
@@ -156,6 +230,44 @@ public partial class MainWindow : Window
             EasingFunction = easing,
             FillBehavior = FillBehavior.HoldEnd
         });
+    }
+
+    private void OnSettingsRequested()
+    {
+        if (_settingsWindow is { IsLoaded: true })
+        {
+            _settingsWindow.Activate();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(_viewModel, _settingsService);
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+    }
+
+    private void OnChatDetachRequested()
+    {
+        if (_chatWindow is { IsLoaded: true })
+        {
+            _chatWindow.Activate();
+            return;
+        }
+
+        _chatWindow = new AiChatWindow(_viewModel, _chatHistoryService);
+        _chatWindow.Closed += (_, _) => _chatWindow = null;
+        _chatWindow.Show();
+    }
+
+    private void OnPcActionStarted(object? sender, Services.PcCommandPlan plan)
+    {
+        if (_pcOverlay is { IsLoaded: true })
+        {
+            _pcOverlay.Close();
+        }
+
+        _pcOverlay = new PcActionOverlayWindow(plan);
+        _pcOverlay.Closed += (_, _) => _pcOverlay = null;
+        _pcOverlay.Show();
     }
 
     private void OnBridgeFileDragRequested(string path)
@@ -240,6 +352,7 @@ public partial class MainWindow : Window
         _disposed = true;
 
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _viewModel.PcActionStarted -= OnPcActionStarted;
         SizeChanged -= OnWindowSizeChanged;
         Loaded -= OnWindowLoaded;
         Closed -= OnWindowClosed;
@@ -248,12 +361,32 @@ public partial class MainWindow : Window
         {
             _bridge.ResizeRequested -= OnBridgeResizeRequested;
             _bridge.FileDragRequested -= OnBridgeFileDragRequested;
+            _bridge.SettingsRequested -= OnSettingsRequested;
+            _bridge.ChatDetachRequested -= OnChatDetachRequested;
             _bridge.Dispose();
             _bridge = null;
         }
 
+        _viewModel.HotkeysChanged -= OnHotkeysChanged;
+
         _hotkeys?.Dispose();
         _hotkeys = null;
+
+        if (_settingsWindow is { IsLoaded: true })
+        {
+            _settingsWindow.Close();
+        }
+
+        if (_chatWindow is { IsLoaded: true })
+        {
+            _chatWindow.Close();
+        }
+
+        if (_pcOverlay is { IsLoaded: true })
+        {
+            _pcOverlay.Close();
+        }
+
         _viewModel.Dispose();
     }
 }

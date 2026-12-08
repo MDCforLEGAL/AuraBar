@@ -15,6 +15,7 @@ public partial class App : Application
 {
     private MediaService? _mediaService;
     private ClipboardService? _clipboardService;
+    private PcControlService? _pcControlService;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -29,9 +30,11 @@ public partial class App : Application
         var clipboardService = new ClipboardService();
         var updateService = new UpdateService();
         var chatHistoryService = new ChatHistoryService();
+        var pcControlService = new PcControlService(mediaService);
 
         _mediaService = mediaService;
         _clipboardService = clipboardService;
+        _pcControlService = pcControlService;
 
         var viewModel = new MainViewModel(
             settingsService,
@@ -39,11 +42,26 @@ public partial class App : Application
             mediaService,
             textCaptureService,
             clipboardService,
-            updateService);
+            updateService,
+            pcControlService);
 
         var window = new MainWindow(viewModel, settingsService, chatHistoryService);
         MainWindow = window;
-        window.Show();
+
+        if (settingsService.Current.StartupIntroEnabled)
+        {
+            var intro = new StartupIntroWindow();
+            intro.Finished += (_, _) =>
+            {
+                window.Show();
+                window.Activate();
+            };
+            intro.Show();
+        }
+        else
+        {
+            window.Show();
+        }
 
         _ = mediaService.InitializeAsync();
         _ = viewModel.RunStartupUpdateCheckAsync();
@@ -51,6 +69,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _pcControlService?.Dispose();
         _clipboardService?.Dispose();
         _mediaService?.Dispose();
         base.OnExit(e);

@@ -28,11 +28,17 @@ public static class AccentThemes
     public const string Stealth = "stealth";
 }
 
-/// <summary>Optical glass palette keys persisted in config.json.</summary>
+/// <summary>Shell material keys persisted in config.json.</summary>
 public static class GlassModes
 {
+    /// <summary>Smoked optical glass over true black.</summary>
     public const string Dark = "dark";
+
+    /// <summary>Solar quartz glass.</summary>
     public const string Light = "light";
+
+    /// <summary>100% flat #000000 shell: no blur, no translucency, no specular pass.</summary>
+    public const string PureOled = "pureoled";
 }
 
 /// <summary>Mascot personality keys persisted in config.json.</summary>
@@ -43,6 +49,57 @@ public static class MascotPersonalities
     public const string Chatty = "chatty";
 }
 
+/// <summary>Global shortcut slots users can rebind.</summary>
+public static class HotkeyActions
+{
+    public const string ToggleChat = "toggleChat";
+    public const string CaptureSelection = "captureSelection";
+    public const string ToggleVoice = "toggleVoice";
+    public const string ToggleNotch = "toggleNotch";
+}
+
+/// <summary>
+/// The four rebindable global shortcuts. Gestures use the canonical
+/// <c>Ctrl+Alt+K</c> form and are parsed by <see cref="Core.HotkeyGesture"/>.
+/// </summary>
+public sealed class KeybindSettings
+{
+    public string ToggleChat { get; set; } = "Alt+Space";
+
+    public string CaptureSelection { get; set; } = "Alt+Shift+S";
+
+    public string ToggleVoice { get; set; } = "Alt+Shift+V";
+
+    public string ToggleNotch { get; set; } = "Alt+Shift+H";
+
+    public string Get(string action) => action switch
+    {
+        HotkeyActions.CaptureSelection => CaptureSelection,
+        HotkeyActions.ToggleVoice => ToggleVoice,
+        HotkeyActions.ToggleNotch => ToggleNotch,
+        _ => ToggleChat
+    };
+
+    public void Set(string action, string gesture)
+    {
+        switch (action)
+        {
+            case HotkeyActions.CaptureSelection:
+                CaptureSelection = gesture;
+                break;
+            case HotkeyActions.ToggleVoice:
+                ToggleVoice = gesture;
+                break;
+            case HotkeyActions.ToggleNotch:
+                ToggleNotch = gesture;
+                break;
+            default:
+                ToggleChat = gesture;
+                break;
+        }
+    }
+}
+
 /// <summary>
 /// User configuration persisted as JSON in %AppData%/AuraBar/config.json.
 /// </summary>
@@ -50,6 +107,10 @@ public sealed class AppSettings
 {
     public const string DefaultBaseUrl = "https://api.deepseek.com";
     public const string DefaultModel = "deepseek-chat";
+
+    public const int MinAutoCollapseSeconds = 2;
+    public const int MaxAutoCollapseSeconds = 15;
+    public const int DefaultAutoCollapseSeconds = 4;
 
     public List<AiProfile> Profiles { get; set; } = new();
 
@@ -80,7 +141,7 @@ public sealed class AppSettings
 
     public bool ClipboardHistoryEnabled { get; set; } = true;
 
-    /// <summary>Smoked obsidian glass (<c>dark</c>) or solar quartz glass (<c>light</c>).</summary>
+    /// <summary>Smoked obsidian glass (<c>dark</c>), solar quartz (<c>light</c>) or flat OLED (<c>pureoled</c>).</summary>
     public string GlassMode { get; set; } = GlassModes.Dark;
 
     /// <summary>Whether the web UI may play its procedural Web Audio foley ticks.</summary>
@@ -88,6 +149,21 @@ public sealed class AppSettings
 
     /// <summary>Whether AuraBar silently checks GitHub Releases for a newer build on startup.</summary>
     public bool CheckForUpdatesOnStartup { get; set; } = true;
+
+    /// <summary>Whether hovering the idle notch blooms it open without a click.</summary>
+    public bool AutoHoverExpand { get; set; } = true;
+
+    /// <summary>Seconds the expanded notch waits after the pointer leaves before collapsing (2–15).</summary>
+    public int AutoCollapseSeconds { get; set; } = DefaultAutoCollapseSeconds;
+
+    /// <summary>Whether the launch animation with Neo greeting runs once at startup.</summary>
+    public bool StartupIntroEnabled { get; set; } = true;
+
+    /// <summary>Whether the microphone button and voice hotkey may start recognition.</summary>
+    public bool VoiceControlEnabled { get; set; }
+
+    /// <summary>Customizable global shortcuts.</summary>
+    public KeybindSettings Keybinds { get; set; } = new();
 
     public AiProfile? FindProfile(string? id) =>
         string.IsNullOrWhiteSpace(id)

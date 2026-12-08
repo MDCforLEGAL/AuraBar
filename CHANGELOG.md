@@ -8,6 +8,55 @@ Every entry is written in the order the release workflow expects:
 A **patch release** (`x.y.z` where `z > 0`) may only contain `### Fixed` entries. Anything that adds
 or changes behaviour bumps the minor version and is published as a **feature release**.
 
+## [1.3.0] - 2026-12-08
+
+AuraBar grows up: a launch greeting, hover-to-open with a configurable auto-collapse delay, a
+full Settings window with pure-OLED theming and rebindable shortcuts, Mochy Desktop Music support,
+Neo's anti-spam rage state, a detachable AI chat window, and voice/text PC control with animated
+desktop execution.
+
+### Added
+
+- **Neo launch greeting**: Neo appears in the centre of the screen, waves a vector hand with a
+  greeting bubble and springs up into the top-centre notch before the bar appears.
+- **Hover-to-open and auto-collapse**: the idle notch blooms on pointer enter, and collapses after a
+  configurable 2–15 s delay (default 4 s) once the pointer leaves, unless AI is streaming.
+- **Dedicated Settings window** with sidebar pages for General & Behavior, Appearance & Themes,
+  AI Providers, Keybinds, Voice & PC Control and Updates.
+- **Pure OLED (No Glass)** theme: solid `#000000`, hairline `#18181B`, no blur, translucency or
+  specular passes, alongside Smoked Optical Glass and Solar Quartz.
+- **Custom AI endpoints**: add any name, base URL, key and model ID (OpenAI-compatible or
+  Anthropic) with no preset category lock, and switch the active endpoint at any time.
+- **Rebindable global shortcuts** for toggle chat, quick capture, voice control and notch, captured
+  with a key recorder and re-registered through `RegisterHotKey` on save.
+- **Voice and typed PC control** (`PcControlService`): open apps (desktop shortcuts, App Paths,
+  Start Menu, PATH), search files or the web, volume/media keys, lock and sleep, in English or
+  Turkish, through the Windows speech recogniser or Neo's command bar.
+- **Animated PC execution**: a full-screen overlay glides a glowing Neo-Cursor to the desktop icon
+  with a click ripple, or shows Neo's mini-laptop typing the launch for shell-resolved apps.
+- **Mochy Desktop Music** detection in `MediaService`: SMTC sessions whose AppUserModelId contains
+  `mochy` are preferred, with process/window-title fallback while metadata is delayed.
+- **Neo anti-spam rage mode**: five clicks within two seconds turns Neo crimson with furrowed `> <`
+  eyes and a shaking warning; one more click closes AuraBar gracefully.
+- **Detachable AI chat window** (`AiChatWindow`): draggable, resizable OLED window with Neo, full
+  multi-turn conversation and the shared chat history, opened from the chat header.
+
+### Changed
+
+- Global hotkeys now support four independent bindings instead of a single hard-coded Alt + Space.
+- The updater resolves its repository from assembly metadata, `AURABAR_REPOSITORY_URL` or the git
+  remote instead of a hard-coded owner, and downloads to a unique `%TEMP%` file with PE validation.
+- Self-replace is more robust: the helper waits on the real process id, retries the copy and falls
+  back to CMD `copy` before relaunching and deleting itself.
+- Empty File Shelf and Clipboard modules hide their idle lenses, and the equalizer disappears when
+  no media session is active.
+- Settings changes (theme, opacity, keybinds, behaviour) apply live and persist to `config.json`.
+
+### Fixed
+
+- GitHub Releases publishing now verifies the published executable before uploading it.
+- Mochy's transport controls keep working even when its SMTC metadata arrives late.
+
 ## [1.2.0] - 2026-12-07
 
 Neo replaces Coucou, the whole surface moves to a true-OLED black glass language, PRISM's liquid

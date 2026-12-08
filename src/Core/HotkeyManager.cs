@@ -1,23 +1,24 @@
 using System;
+using System.Collections.Generic;
 using System.Windows.Interop;
 
 namespace AuraBar.Core;
 
 /// <summary>
-/// Registers a system-wide hotkey on a window handle and raises a callback whenever it fires.
+/// Registers several system-wide hotkeys on one window handle and raises the matching
+/// callback whenever one fires. Registrations can be replaced at runtime when the user
+/// rebinds a shortcut in Settings.
 /// </summary>
 public sealed class HotkeyManager : IDisposable
 {
-    private const int DefaultHotkeyId = 0xA17B;
+    private const int FirstHotkeyId = 0xA170;
 
     private readonly IntPtr _windowHandle;
-    private readonly int _id;
+    private readonly Dictionary<int, Action> _callbacks = new();
     private HwndSource? _source;
-    private Action? _callback;
-    private bool _registered;
     private bool _disposed;
 
-    public HotkeyManager(IntPtr windowHandle, int id = DefaultHotkeyId)
+    public HotkeyManager(IntPtr windowHandle)
     {
         if (windowHandle == IntPtr.Zero)
         {
@@ -25,66 +26,87 @@ public sealed class HotkeyManager : IDisposable
         }
 
         _windowHandle = windowHandle;
-        _id = id;
     }
 
-    public bool IsRegistered => _registered;
+    public int RegisteredCount => _callbacks.Count;
 
     /// <summary>
-    /// Attempts to register the hotkey. Returns false when another application already owns
-    /// the combination, which is the common case for Alt + Space (the system window menu).
+    /// Removes every registration and registers the supplied gestures. Returns the gestures
+    /// another application already owns so the caller can surface a useful message.
     /// </summary>
-    public bool TryRegister(uint modifiers, uint virtualKey, Action callback)
+    public IReadOnlyList<string> RegisterAll(IReadOnlyList<(string Name, HotkeyGesture Gesture, Action Callback)> bindings)
     {
         if (_disposed)
         {
             throw new ObjectDisposedException(nameof(HotkeyManager));
         }
 
-        ArgumentNullException.ThrowIfNull(callback);
+        UnregisterAll();
 
-        _callback = callback;
         _source = HwndSource.FromHwnd(_windowHandle);
         _source?.AddHook(WndProc);
 
-        _registered = NativeMethods.RegisterHotKey(
-            _windowHandle,
-            _id,
-            modifiers | NativeMethods.ModNoRepeat,
-            virtualKey);
+        var conflicts = new List<string>();
+        var id = FirstHotkeyId;
 
-        if (!_registered && _source is not null)
+        foreach (var binding in bindings)
         {
-            _source.RemoveHook(WndProc);
-            _source = null;
-            _callback = null;
+            if (!binding.Gesture.IsValid)
+            {
+                continue;
+            }
+
+            if (!NativeMethods.RegisterHotKey(
+                    _windowHandle,
+                    id,
+                    binding.Gesture.Modifiers | NativeMethods.ModNoRepeat,
+                    binding.Gesture.VirtualKey))
+            {
+                conflicts.Add(binding.Gesture.Display);
+                continue;
+            }
+
+            _callbacks[id] = binding.Callback;
+            id++;
         }
 
-        return _registered;
+        if (_callbacks.Count == 0)
+        {
+            _source?.RemoveHook(WndProc);
+            _source = null;
+        }
+
+        return conflicts;
+    }
+
+    /// <summary>Back-compatible single registration used during early startup.</summary>
+    public bool TryRegister(uint modifiers, uint virtualKey, Action callback) =>
+        RegisterAll(new[]
+        {
+            ("hotkey", new HotkeyGesture(modifiers, virtualKey, "Alt+Space"), callback)
+        }).Count == 0;
+
+    public void UnregisterAll()
+    {
+        foreach (var id in _callbacks.Keys)
+        {
+            NativeMethods.UnregisterHotKey(_windowHandle, id);
+        }
+
+        _callbacks.Clear();
+        _source?.RemoveHook(WndProc);
+        _source = null;
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == NativeMethods.WmHotkey && wParam.ToInt32() == _id)
+        if (msg == NativeMethods.WmHotkey && _callbacks.TryGetValue(wParam.ToInt32(), out var callback))
         {
             handled = true;
-            _callback?.Invoke();
+            callback();
         }
 
         return IntPtr.Zero;
-    }
-
-    public void Unregister()
-    {
-        if (_registered)
-        {
-            NativeMethods.UnregisterHotKey(_windowHandle, _id);
-            _registered = false;
-        }
-
-        _source?.RemoveHook(WndProc);
-        _source = null;
-        _callback = null;
     }
 
     public void Dispose()
@@ -94,7 +116,7 @@ public sealed class HotkeyManager : IDisposable
             return;
         }
 
-        Unregister();
+        UnregisterAll();
         _disposed = true;
     }
 }
