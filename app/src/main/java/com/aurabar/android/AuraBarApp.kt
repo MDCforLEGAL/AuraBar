@@ -6,6 +6,7 @@ import com.aurabar.android.data.ChatStore
 import com.aurabar.android.data.ClipStore
 import com.aurabar.android.data.SettingsRepository
 import com.aurabar.android.data.ShelfStore
+import com.aurabar.android.util.CrashReporter
 
 class AuraBarApp : Application() {
 
@@ -28,6 +29,7 @@ class AuraBarApp : Application() {
         chats = ChatStore(this)
         shelf = ShelfStore(this)
         clips = ClipStore(this)
+        CrashReporter.install(this)
     }
 
     companion object {

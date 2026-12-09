@@ -41,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.aurabar.android.media.MediaNotificationListener
 import com.aurabar.android.service.OverlayService
+import com.aurabar.android.util.CrashReporter
 
 class MainActivity : ComponentActivity() {
 
@@ -208,6 +211,7 @@ private fun SetupScreen(
         }
     }
     val running = remember(tick) { OverlayService.isRunning }
+    var crash by remember(tick) { mutableStateOf(CrashReporter.last(context)) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
         Column(
@@ -269,6 +273,53 @@ private fun SetupScreen(
                 lineHeight = 20.sp
             )
 
+            if (crash != null) {
+                Spacer(Modifier.height(16.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF2A1113), RoundedCornerShape(16.dp))
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        "AuraBar hit a problem",
+                        fontSize = 12.sp,
+                        color = Color(0xFFFCA5A5),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        crash!!.summary,
+                        fontSize = 10.sp,
+                        color = Color(0xFFFECACA),
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                    Text(
+                        crash!!.trace.lines().take(6).joinToString("\n"),
+                        fontSize = 8.5.sp,
+                        lineHeight = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = Color(0xFF9CA3AF),
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                    Text(
+                        crash!!.source,
+                        fontSize = 8.sp,
+                        color = Color(0xFF6B7280),
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                    TextButton(
+                        onClick = {
+                            CrashReporter.clear(context)
+                            crash = null
+                        },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text("Dismiss", fontSize = 10.sp, color = Color(0xFFFCA5A5))
+                    }
+                }
+            }
+
             Spacer(Modifier.height(24.dp))
 
             Text("SETUP", fontSize = 9.sp, color = Color(0xFF7CC4FF), fontWeight = FontWeight.Medium)
@@ -326,12 +377,21 @@ private fun SetupScreen(
                         return@Button
                     }
 
-                    if (OverlayService.isRunning) {
-                        OverlayService.stop(context)
-                        Toast.makeText(context, "Neo is hidden.", Toast.LENGTH_SHORT).show()
-                    } else {
-                        OverlayService.start(context)
-                        Toast.makeText(context, "Neo is floating. Drag it anywhere.", Toast.LENGTH_LONG).show()
+                    try {
+                        if (OverlayService.isRunning) {
+                            OverlayService.stop(context)
+                            Toast.makeText(context, "Neo is hidden.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            OverlayService.start(context)
+                            Toast.makeText(context, "Neo is floating. Drag it anywhere.", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (error: Exception) {
+                        CrashReporter.record(context, "overlay-start", error)
+                        Toast.makeText(
+                            context,
+                            "AuraBar could not start. The error card shows why.",
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
 
                     onTicked()

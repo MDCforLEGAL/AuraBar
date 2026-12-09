@@ -3,7 +3,6 @@ package com.aurabar.android.service
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -18,10 +17,20 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.MotionEvent
+import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.core.content.ContextCompat
 import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
@@ -34,12 +43,23 @@ import com.aurabar.android.data.SettingsRepository
 import com.aurabar.android.media.MediaWatcher
 import com.aurabar.android.overlay.BubblePanelView
 import com.aurabar.android.overlay.NeoOrbView
+import com.aurabar.android.util.CrashReporter
 import com.aurabar.android.voice.CommandRunner
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-class OverlayService : Service(), BubblePanelView.Host, BubblePanelView.OverlayHost {
+class OverlayService : LifecycleService(), SavedStateRegistryOwner, ViewModelStoreOwner,
+    BubblePanelView.Host, BubblePanelView.OverlayHost {
+
+    private val savedStateController = SavedStateRegistryController.create(this)
+    private val store = ViewModelStore()
+
+    override val savedStateRegistry: SavedStateRegistry
+        get() = savedStateController.savedStateRegistry
+
+    override val viewModelStore: ViewModelStore
+        get() = store
 
     private lateinit var app: AuraBarApp
     private lateinit var windowManager: WindowManager
@@ -67,6 +87,13 @@ class OverlayService : Service(), BubblePanelView.Host, BubblePanelView.OverlayH
 
     override fun onCreate() {
         super.onCreate()
+
+        try {
+            savedStateController.performRestore(null)
+        } catch (error: Exception) {
+            CrashReporter.record(this, "overlay-state", error)
+        }
+
         app = AuraBarApp.from(this)
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         mediaWatcher = MediaWatcher(this) { state ->
@@ -77,15 +104,43 @@ class OverlayService : Service(), BubblePanelView.Host, BubblePanelView.OverlayH
         }
         commandRunner = CommandRunner(this, mediaWatcher)
 
-        createChannel()
-        startForeground(NOTIFICATION_ID, buildNotification())
+        try {
+            createChannel()
+            startForeground(NOTIFICATION_ID, buildNotification())
+        } catch (error: Exception) {
+            // Android 14 can refuse a special-use service when permissions or the
+            // start window are missing. Keep the overlay alive without crashing.
+            Log.e(TAG, "startForeground was refused.", error)
+            CrashReporter.record(this, "foreground-service", error)
+            Toast.makeText(this, "AuraBar runs without its ongoing notification.", Toast.LENGTH_LONG).show()
+        }
+
         isRunning = true
-
         addOrb()
-        mediaWatcher.start()
 
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.addPrimaryClipChangedListener(clipboardListener)
+        try {
+            mediaWatcher.start()
+        } catch (error: Exception) {
+            CrashReporter.record(this, "media-session", error)
+        }
+
+        try {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.addPrimaryClipChangedListener(clipboardListener)
+        } catch (error: Exception) {
+            CrashReporter.record(this, "clipboard", error)
+        }
+    }
+
+    /**
+     * A window added by WindowManager is not inside an Activity, so Compose and
+     * other lifecycle-aware views need an explicit owner tree. Attach the service
+     * before addView so focus, saved state and view models never throw.
+     */
+    private fun attachOverlayOwners(view: View) {
+        view.setViewTreeLifecycleOwner(this)
+        view.setViewTreeSavedStateRegistryOwner(this)
+        view.setViewTreeViewModelStoreOwner(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -105,8 +160,6 @@ class OverlayService : Service(), BubblePanelView.Host, BubblePanelView.OverlayH
 
         return START_STICKY
     }
-
-    override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
         isRunning = false
@@ -132,7 +185,14 @@ class OverlayService : Service(), BubblePanelView.Host, BubblePanelView.OverlayH
 
         speechRecognizer?.destroy()
         speechRecognizer = null
-        stopForeground(STOP_FOREGROUND_REMOVE)
+
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } catch (error: Exception) {
+            /* The notification was already gone. */
+        }
+
+        store.clear()
         super.onDestroy()
     }
 
@@ -162,9 +222,17 @@ class OverlayService : Service(), BubblePanelView.Host, BubblePanelView.OverlayH
             liquidPreset = app.settings.liquidPreset
         }
 
-        windowManager.addView(view, params)
-        orbView = view
-        orbParams = params
+        attachOverlayOwners(view)
+
+        try {
+            windowManager.addView(view, params)
+            orbView = view
+            orbParams = params
+        } catch (error: Exception) {
+            CrashReporter.record(this, "overlay-orb", error)
+            Toast.makeText(this, "Android blocked the floating Neo bubble.", Toast.LENGTH_LONG).show()
+            stopSelf()
+        }
     }
 
     private val orbListener = object : NeoOrbView.Listener {
@@ -300,12 +368,15 @@ class OverlayService : Service(), BubblePanelView.Host, BubblePanelView.OverlayH
             false
         }
 
+        attachOverlayOwners(panel)
+
         try {
             windowManager.addView(panel, layoutParams)
             panelView = panel
             panelParams = layoutParams
             scheduleCollapse()
         } catch (error: Exception) {
+            CrashReporter.record(this, "overlay-panel", error)
             Toast.makeText(this, "Android blocked the AuraBar card.", Toast.LENGTH_SHORT).show()
         }
     }
@@ -442,15 +513,27 @@ class OverlayService : Service(), BubblePanelView.Host, BubblePanelView.OverlayH
             return
         }
 
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+        val available = try {
+            SpeechRecognizer.isRecognitionAvailable(this)
+        } catch (error: Exception) {
+            false
+        }
+
+        if (!available) {
             Toast.makeText(this, "This phone has no speech recognizer.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        if (speechRecognizer == null) {
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
-                setRecognitionListener(recognitionListener)
+        try {
+            if (speechRecognizer == null) {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                    setRecognitionListener(recognitionListener)
+                }
             }
+        } catch (error: Exception) {
+            CrashReporter.record(this, "speech-setup", error)
+            Toast.makeText(this, "Voice is not available right now.", Toast.LENGTH_SHORT).show()
+            return
         }
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -462,6 +545,7 @@ class OverlayService : Service(), BubblePanelView.Host, BubblePanelView.OverlayH
         try {
             speechRecognizer?.startListening(intent)
         } catch (error: Exception) {
+            CrashReporter.record(this, "speech-start", error)
             Toast.makeText(this, "The microphone is busy.", Toast.LENGTH_SHORT).show()
         }
     }
@@ -542,6 +626,7 @@ class OverlayService : Service(), BubblePanelView.Host, BubblePanelView.OverlayH
         const val ACTION_REFRESH = "com.aurabar.android.action.REFRESH"
         const val ACTION_REFRESH_SETTINGS = "com.aurabar.android.action.REFRESH_SETTINGS"
 
+        private const val TAG = "AuraBarOverlay"
         private const val CHANNEL_ID = "aurabar_overlay"
         private const val NOTIFICATION_ID = 42
 

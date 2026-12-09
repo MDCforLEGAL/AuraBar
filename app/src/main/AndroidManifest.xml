@@ -80,7 +80,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Floating assistant bubble over other apps" />
+                android:value="Floating AI assistant and media overlay" />
         </service>
 
         <service
