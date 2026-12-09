@@ -8,6 +8,41 @@ Every entry is written in the order the release workflow expects:
 A **patch release** (`x.y.z` where `z > 0`) may only contain `### Fixed` entries. Anything that adds
 or changes behaviour bumps the minor version and is published as a **feature release**.
 
+## [1.4.0] - 2026-12-09
+
+A rescue release for the 1.3 upgrade: AuraBar now appears at once, cannot collapse to an
+invisible window, survives a missing speech recogniser and ships with a tray icon, a native
+fallback pill and a self-contained installer-free executable.
+
+### Added
+
+- **System tray icon** with **Show Notch**, **Settings** and **Exit**, so the bar can always be
+  found or brought back from the notification area.
+- **Native fallback pill** drawn by WPF when WebView2 or the bundled assets cannot start, showing
+  Neo and “AuraBar is running” instead of a transparent, seemingly dead window.
+- **Crash log** at `%AppData%/AuraBar/crash.log` for dispatcher, AppDomain and background-task
+  faults, plus a startup error dialog with the log path.
+
+### Changed
+
+- AuraBar is visible immediately at the top-centre of the primary screen. The centre-screen
+  greeting window is gone, and its setting was removed.
+- The notch window enforces a minimum 140×38 size and is clamped to the primary screen, so hidden
+  media, shelf and clipboard modules can never collapse it to 0×0.
+- WebView2 now disables Chromium's native window occlusion and applies a transparent background
+  after the controller is created, which stops the invisible-bar hang on Intel UHD graphics.
+- WebView2 startup is limited to 20 seconds; a timeout falls back to the native pill.
+- Release builds are now self-contained single-file executables, so a missing .NET 8 runtime can
+  no longer stop the app from starting.
+
+### Fixed
+
+- Voice recognition is lazy-loaded and fully wrapped in `try/catch`. A PC without a speech
+  recogniser pack now disables voice input quietly instead of crashing before the window appears.
+- `wwwroot` resolves from `AppContext.BaseDirectory` only, with embedded assets extracted as a
+  fallback, and the app reports a clear error when index.html is missing.
+- Settings and detached chat windows are still created only when the user opens them.
+
 ## [1.3.0] - 2026-12-08
 
 AuraBar grows up: a launch greeting, hover-to-open with a configurable auto-collapse delay, a

@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using AuraBar.Core;
 using AuraBar.ViewModels;
 
@@ -20,8 +21,13 @@ public partial class MainWindow : Window
     private const double IdleWidth = 420;
     private const double IdleHeight = 150;
     private const double ExpandedHeight = 264;
-    private const double IslandTopOffset = 6;
-    private const double NotchTopPull = 9;
+    private const double IslandTopOffset = 8;
+
+    /// <summary>Smallest window that still shows the pill and Neo. Never go below this.</summary>
+    private const double MinimumWidth = 140;
+    private const double MinimumHeight = 38;
+    private const double MaximumWidth = 900;
+    private const double MaximumHeight = 900;
 
     private static readonly TimeSpan ResizeDuration = TimeSpan.FromMilliseconds(340);
 
@@ -53,6 +59,9 @@ public partial class MainWindow : Window
 
         Width = IdleWidth;
         Height = IdleHeight;
+        MinWidth = MinimumWidth;
+        MinHeight = MinimumHeight;
+        Opacity = 1;
 
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         _viewModel.PcActionStarted += OnPcActionStarted;
@@ -152,12 +161,62 @@ public partial class MainWindow : Window
             _bridge.FileDragRequested += OnBridgeFileDragRequested;
             _bridge.SettingsRequested += OnSettingsRequested;
             _bridge.ChatDetachRequested += OnChatDetachRequested;
-            await _bridge.InitializeAsync();
+
+            // Intel UHD drivers can stall the composition surface. Never let that leave the
+            // app with no visible window: time the initialisation out and show the native pill.
+            var initialization = _bridge.InitializeAsync();
+            var completed = await System.Threading.Tasks.Task.WhenAny(
+                initialization,
+                System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(20)));
+
+            if (completed != initialization)
+            {
+                throw new TimeoutException("WebView2 did not finish starting within 20 seconds.");
+            }
+
+            await initialization;
         }
         catch (Exception ex)
         {
             _viewModel.StatusMessage = "WebView2 could not start: " + ex.Message;
+            ShowFallbackChrome();
         }
+    }
+
+    /// <summary>Shows the native pill when the web layer cannot render, so AuraBar is never blank.</summary>
+    private void ShowFallbackChrome()
+    {
+        FallbackChrome.Visibility = Visibility.Visible;
+        Browser.Visibility = Visibility.Collapsed;
+        Width = Math.Max(Width, 240);
+        Height = Math.Max(Height, 56);
+        Reposition();
+    }
+
+    /// <summary>Brings the notch back after the tray icon or another app hid it.</summary>
+    public void ShowNotchFromTray()
+    {
+        if (!IsVisible)
+        {
+            Show();
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Topmost = true;
+        Reposition();
+        Activate();
+        Browser.Focus();
+    }
+
+    /// <summary>Opens the dedicated Settings window on the UI thread.</summary>
+    public void OpenSettingsFromTray()
+    {
+        ShowNotchFromTray();
+        OnSettingsRequested();
     }
 
     private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e) => Reposition();
@@ -165,12 +224,15 @@ public partial class MainWindow : Window
     private void Reposition()
     {
         var workArea = SystemParameters.WorkArea;
-        var width = ActualWidth > 0 ? ActualWidth : Width;
+        var width = Math.Clamp(ActualWidth > 0 ? ActualWidth : Width, MinimumWidth, MaximumWidth);
 
-        Left = workArea.Left + ((workArea.Width - width) / 2);
-        Top = _viewModel.IsNotchAttached
-            ? workArea.Top - NotchTopPull
-            : workArea.Top + IslandTopOffset;
+        if (double.IsNaN(width) || double.IsInfinity(width))
+        {
+            width = MinimumWidth;
+        }
+
+        Left = workArea.Left + Math.Max(0, (workArea.Width - width) / 2);
+        Top = workArea.Top + (_viewModel.IsNotchAttached ? 0 : IslandTopOffset);
     }
 
     // WM_HOTKEY is dispatched on the UI thread, so no marshalling is required.
@@ -200,13 +262,21 @@ public partial class MainWindow : Window
     private void OnBridgeResizeRequested(double width, double height)
     {
         AnimateWindowSize(
-            width,
-            Math.Clamp(height, 96, 900),
+            Math.Clamp(width, MinimumWidth, MaximumWidth),
+            Math.Clamp(height, MinimumHeight, MaximumHeight),
             animate: true);
     }
 
     private void AnimateWindowSize(double width, double height, bool animate)
     {
+        width = Math.Clamp(width, MinimumWidth, MaximumWidth);
+        height = Math.Clamp(height, MinimumHeight, MaximumHeight);
+
+        if (double.IsNaN(width) || double.IsNaN(height))
+        {
+            return;
+        }
+
         if (!animate)
         {
             BeginAnimation(WidthProperty, null);

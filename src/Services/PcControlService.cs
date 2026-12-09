@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Speech.Recognition;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using AuraBar.Models;
@@ -69,7 +70,15 @@ public sealed class PcControlService : IDisposable
 {
     private readonly MediaService _mediaService;
 
+    /// <summary>
+    /// Probes the Windows speech stack once, off the startup path. Some Windows installs and
+    /// .NET 8 builds have no recogniser pack, so creating the engine must never be attempted
+    /// until the user actually asks for voice input.
+    /// </summary>
+    private static readonly Lazy<bool> SpeechInstalled = new(ProbeSpeech, LazyThreadSafetyMode.ExecutionAndPublication);
+
     private SpeechRecognitionEngine? _recognizer;
+    private bool _speechUnavailable;
     private bool _disposed;
 
     public PcControlService(MediaService mediaService)
@@ -85,18 +94,31 @@ public sealed class PcControlService : IDisposable
 
     public bool IsListening => _recognizer is not null;
 
-    public bool IsSpeechAvailable
+    public bool IsSpeechAvailable => !_speechUnavailable && SpeechInstalled.Value;
+
+    private static bool ProbeSpeech()
     {
-        get
+        try
         {
-            try
-            {
-                return SpeechRecognitionEngine.InstalledRecognizers().Count > 0;
-            }
-            catch
-            {
-                return false;
-            }
+            return SpeechRecognitionEngine.InstalledRecognizers().Count > 0;
+        }
+        catch
+        {
+            // Missing recogniser pack, missing Windows speech assembly, or a broken SAPI
+            // registration. Voice input is simply unavailable; the app keeps running.
+            return false;
+        }
+    }
+
+    private void RaiseVoiceStatus(string message)
+    {
+        try
+        {
+            VoiceStatusChanged?.Invoke(this, message);
+        }
+        catch
+        {
+            // A failing listener must not take the recogniser or the app down.
         }
     }
 
@@ -108,9 +130,18 @@ public sealed class PcControlService : IDisposable
             return _recognizer is not null;
         }
 
+        if (_speechUnavailable || !SpeechInstalled.Value)
+        {
+            _speechUnavailable = true;
+            RaiseVoiceStatus("Voice input is not installed on this PC. Typed PC commands still work.");
+            return false;
+        }
+
+        SpeechRecognitionEngine? recognizer = null;
+
         try
         {
-            var recognizer = new SpeechRecognitionEngine(CultureInfo.CurrentCulture);
+            recognizer = new SpeechRecognitionEngine(CultureInfo.CurrentCulture);
 
             recognizer.SetInputToDefaultAudioDevice();
             recognizer.LoadGrammar(new DictationGrammar());
@@ -119,13 +150,23 @@ public sealed class PcControlService : IDisposable
             recognizer.RecognizeAsync(RecognizeMode.Multiple);
 
             _recognizer = recognizer;
-            VoiceStatusChanged?.Invoke(this, "Listening — say “open Chrome” or “Chrome aç”.");
+            RaiseVoiceStatus("Listening — say “open Chrome” or “Chrome aç”.");
             return true;
         }
         catch (Exception ex)
         {
+            try
+            {
+                recognizer?.Dispose();
+            }
+            catch
+            {
+                // The half-built engine is already unusable.
+            }
+
             DisposeRecognizer();
-            VoiceStatusChanged?.Invoke(this, "Voice input is unavailable: " + ex.Message);
+            _speechUnavailable = true;
+            RaiseVoiceStatus("Voice input is unavailable: " + ex.Message);
             return false;
         }
     }
@@ -147,7 +188,7 @@ public sealed class PcControlService : IDisposable
         }
 
         DisposeRecognizer();
-        VoiceStatusChanged?.Invoke(this, "Voice input stopped.");
+        RaiseVoiceStatus("Voice input stopped.");
     }
 
     public void ToggleListening()
@@ -176,14 +217,21 @@ public sealed class PcControlService : IDisposable
             return;
         }
 
-        PhraseRecognized?.Invoke(this, text);
+        try
+        {
+            PhraseRecognized?.Invoke(this, text);
+        }
+        catch
+        {
+            // Keep the recogniser alive even if a UI listener faults.
+        }
     }
 
     private void OnRecognizeCompleted(object? sender, RecognizeCompletedEventArgs e)
     {
         if (e.Error is not null)
         {
-            VoiceStatusChanged?.Invoke(this, "Voice input stopped: " + e.Error.Message);
+            RaiseVoiceStatus("Voice input stopped: " + e.Error.Message);
             DisposeRecognizer();
         }
     }

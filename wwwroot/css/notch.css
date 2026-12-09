@@ -66,6 +66,10 @@ body { height: 100vh; }
 #neoBody { filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.55)); }
 
 /* ------------------------------------------------------------------ idle */
+/* Safety floor: a missing module or a stale resize can never make the bar 0x0. */
+html, body { min-width: 140px; min-height: 38px; }
+#stage { min-width: 140px; min-height: 38px; }
+
 #idleLayer {
   position: absolute;
   inset: 0;

@@ -230,8 +230,6 @@
 
                             <CheckBox Style="{StaticResource Check}" Content="Bloom the notch when the pointer touches it"
                                       IsChecked="{Binding AutoHoverExpand, Mode=TwoWay}" />
-                            <CheckBox Style="{StaticResource Check}" Content="Play the launch greeting animation"
-                                      IsChecked="{Binding StartupIntroEnabled, Mode=TwoWay}" />
                             <CheckBox Style="{StaticResource Check}" Content="Check GitHub for updates on launch"
                                       IsChecked="{Binding CheckForUpdatesOnStartup, Mode=TwoWay}" />
                             <CheckBox Style="{StaticResource Check}" Content="Play subtle interface foley"

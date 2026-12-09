@@ -17,6 +17,8 @@ import {
 const WINDOW_W = 420;
 const IDLE_WINDOW_H = 150;
 const OPEN_WINDOW_H = 290;
+const MIN_VISIBLE_W = 140;
+const MIN_VISIBLE_H = 38;
 
 const SIZES = {
   compact: { w: 232, h: 48 },
@@ -294,9 +296,14 @@ function idleGeometry() {
 }
 
 function sendResize() {
+  // Never ask the native host for a zero or NaN window. Even when every optional
+  // module hides, the idle pill and Neo must stay on screen.
+  const width = Math.min(900, Math.max(MIN_VISIBLE_W, Number(WINDOW_W) || 420));
+  const height = Math.min(900, Math.max(MIN_VISIBLE_H, expanded ? OPEN_WINDOW_H : IDLE_WINDOW_H));
+
   post('resize', {
-    width: WINDOW_W,
-    height: expanded ? OPEN_WINDOW_H : IDLE_WINDOW_H,
+    width,
+    height,
     expanded,
   });
 }

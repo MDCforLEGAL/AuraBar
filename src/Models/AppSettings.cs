@@ -156,9 +156,6 @@ public sealed class AppSettings
     /// <summary>Seconds the expanded notch waits after the pointer leaves before collapsing (2–15).</summary>
     public int AutoCollapseSeconds { get; set; } = DefaultAutoCollapseSeconds;
 
-    /// <summary>Whether the launch animation with Neo greeting runs once at startup.</summary>
-    public bool StartupIntroEnabled { get; set; } = true;
-
     /// <summary>Whether the microphone button and voice hotkey may start recognition.</summary>
     public bool VoiceControlEnabled { get; set; }
 

@@ -92,11 +92,26 @@ public sealed class WebBridge : IDisposable
 
         Directory.CreateDirectory(dataFolder);
 
-        var environment = await CoreWebView2Environment.CreateAsync(null, dataFolder);
+        // Chromium's native occlusion calculation can hide a transparent WPF host behind
+        // other windows, which looks like an invisible notch on some Intel UHD machines.
+        var options = new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion");
+        var environment = await CoreWebView2Environment.CreateAsync(null, dataFolder, options);
         await _webView.EnsureCoreWebView2Async(environment);
 
+        // Must be applied after the controller exists, otherwise the composition surface
+        // can keep an opaque black backdrop on driver combinations that ignore the XAML value.
+        _webView.DefaultBackgroundColor = System.Drawing.Color.Transparent;
+
         var core = _webView.CoreWebView2;
+
         var webRoot = EnsureWebRoot();
+
+        if (!File.Exists(Path.Combine(webRoot, "index.html")))
+        {
+            throw new FileNotFoundException(
+                "AuraBar could not find its web assets next to the executable.",
+                Path.Combine(webRoot, "index.html"));
+        }
 
         core.SetVirtualHostNameToFolderMapping(
             "aurabar.local",
