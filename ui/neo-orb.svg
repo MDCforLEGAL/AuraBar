@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Neo">
+  <defs>
+    <radialGradient id="neoBody" cx="34%" cy="26%" r="78%">
+      <stop offset="0" stop-color="#EAF6FF"/>
+      <stop offset="28%" stop-color="#9FDCFF"/>
+      <stop offset="62%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1536A8"/>
+    </radialGradient>
+    <radialGradient id="neoSheen" cx="30%" cy="20%" r="46%">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".9"/>
+      <stop offset="70%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="neoRim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#D9F0FF" stop-opacity=".85"/>
+      <stop offset="55%" stop-color="#D9F0FF" stop-opacity=".08"/>
+      <stop offset="100%" stop-color="#8CC8FF" stop-opacity=".5"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="32" cy="32" r="30" fill="url(#neoBody)"/>
+  <ellipse cx="26" cy="19" rx="14" ry="9" fill="url(#neoSheen)"/>
+  <circle cx="32" cy="32" r="29.2" fill="none" stroke="url(#neoRim)" stroke-width="1.6"/>
+  <circle cx="32" cy="32" r="26.5" fill="none" stroke="#0B2A6B" stroke-opacity=".22" stroke-width="1"/>
+
+  <g fill="#07101C">
+    <rect x="21.5" y="25.5" width="6.4" height="13" rx="3.2"/>
+    <rect x="36.1" y="25.5" width="6.4" height="13" rx="3.2"/>
+  </g>
+
+  <ellipse cx="24.8" cy="28.4" rx="1.25" ry="1.7" fill="#DFF3FF" opacity=".75"/>
+  <ellipse cx="39.4" cy="28.4" rx="1.25" ry="1.7" fill="#DFF3FF" opacity=".75"/>
+  <ellipse cx="45" cy="47" rx="7" ry="4" fill="#0B1E4F" opacity=".18"/>
+</svg>

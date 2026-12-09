@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AuraBar for Linux</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <section class="pill" id="pill" aria-label="AuraBar">
+      <button class="neo-button" id="neoButton" type="button" aria-label="Open Neo">
+        <img class="neo" src="neo-orb.svg" alt="" width="38" height="38">
+      </button>
+
+      <div class="pill-copy">
+        <strong>Neo</strong>
+        <span id="status"><i class="live-dot"></i> Linux foundation</span>
+      </div>
+
+      <div class="pill-actions">
+        <button class="icon-button" id="mediaButton" type="button" aria-label="Refresh media" title="Now playing">
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <path d="M6 4.5v7l5-3.5-5-3.5Z" fill="currentColor"/>
+            <path d="M2.5 3.5v9M13.5 3.5v9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".45"/>
+          </svg>
+        </button>
+        <button class="icon-button" id="expandButton" type="button" aria-label="Expand AuraBar" aria-expanded="false">
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <section class="card" id="card" hidden>
+      <header class="card-head">
+        <div>
+          <p class="eyebrow">AuraBar for Linux</p>
+          <h1>Neo is awake.</h1>
+        </div>
+        <button class="icon-button" id="closeButton" type="button" aria-label="Close">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </header>
+
+      <nav class="tabs" aria-label="AuraBar panels">
+        <button class="tab is-active" type="button" data-tab="chat">Chat</button>
+        <button class="tab" type="button" data-tab="clips">Clips</button>
+        <button class="tab" type="button" data-tab="about">About</button>
+      </nav>
+
+      <div class="panel is-active" data-panel="chat">
+        <div class="chat-log" id="chatLog" aria-live="polite">
+          <p class="chat-bubble from-neo">Hi, I am Neo. The Linux foundation is running. Ask me something and I will tell you what is wired.</p>
+        </div>
+
+        <details class="byok">
+          <summary>BYOK connection</summary>
+          <label>Endpoint <input id="endpoint" type="url" placeholder="https://api.example.com/v1" autocomplete="off"></label>
+          <label>Model <input id="model" type="text" placeholder="model-name" autocomplete="off"></label>
+          <label>API key <input id="apiKey" type="password" placeholder="Key stays in this session" autocomplete="off"></label>
+        </details>
+
+        <form class="composer" id="chatForm">
+          <input id="prompt" type="text" placeholder="Ask Neo..." autocomplete="off" aria-label="Message Neo">
+          <button type="submit" aria-label="Send">
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+              <path d="M2.5 8h10m0 0-3.6-3.6M12.5 8l-3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </form>
+      </div>
+
+      <div class="panel" data-panel="clips">
+        <div class="panel-head">
+          <p class="muted">Clipboard history stays in memory for this session.</p>
+          <button class="ghost-button" id="clipButton" type="button">Read clipboard</button>
+        </div>
+        <pre class="clip-preview" id="clipPreview">No clip read yet.</pre>
+        <ul class="clip-list" id="clipList"></ul>
+      </div>
+
+      <div class="panel" data-panel="about">
+        <dl class="facts">
+          <div><dt>Window</dt><dd id="platformWindow">Detecting...</dd></div>
+          <div><dt>Session</dt><dd id="platformSession">Detecting...</dd></div>
+          <div><dt>Shortcut</dt><dd id="platformShortcut">Ctrl+Alt+Space</dd></div>
+          <div><dt>Media</dt><dd id="platformMedia">playerctl / MPRIS2 stub</dd></div>
+        </dl>
+        <p class="foundation-note">
+          This is the foundation build. Global hotkeys, media, clipboard and BYOK chat
+          are modular stubs. Layer-shell placement is the next milestone.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
