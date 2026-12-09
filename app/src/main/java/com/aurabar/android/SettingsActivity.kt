@@ -462,7 +462,7 @@ private fun SettingsScreen(
                 }
 
                 Text(
-                    "AuraBar 0.1.1 · MIT · no telemetry · " + app.settings.bubbleEdge + " dock",
+                    "AuraBar 0.1.2 · MIT · no telemetry · " + app.settings.bubbleEdge + " dock",
                     fontSize = 9.sp,
                     color = Color(0xFF5C6472),
                     modifier = Modifier.padding(vertical = 24.dp)

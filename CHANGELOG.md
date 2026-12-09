@@ -8,6 +8,21 @@ Every entry is written in the order the release workflow expects:
 A **patch release** (`x.y.z` where `z > 0`) may only contain `### Fixed` entries. Anything that adds
 or changes behaviour bumps the minor version and is published as a **feature release**.
 
+Android releases use the version in `app/build.gradle.kts` and the tag `android-vx.y.z`.
+
+## [0.1.2] - 2026-12-09
+
+Android hotfix for the overlay start. AuraBar now asks for the correct system service, so the
+floating bar starts on Android 13 and 14.
+
+### Fixed
+
+- The overlay no longer stops at start with `ClassCastException: NotificationManager cannot be cast
+to MediaSessionManager`. `MediaWatcher` asked for the notification service by mistake and now asks
+for the media session service.
+- If a phone has no media session service, media display turns off and the overlay keeps running.
+Before, this case stopped the service.
+
 ## [1.3.0] - 2026-12-08
 
 AuraBar grows up: a launch greeting, hover-to-open with a configurable auto-collapse delay, a
