@@ -23,7 +23,7 @@ class MediaWatcher(
     )
 
     private val handler = Handler(Looper.getMainLooper())
-    private val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as MediaSessionManager
+    private val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
     private val component = ComponentName(context, MediaNotificationListener::class.java)
     private var controller: MediaController? = null
     private var watching = false
@@ -68,8 +68,14 @@ class MediaWatcher(
             return
         }
 
+        val sessionsManager = manager
+        if (sessionsManager == null) {
+            onChange(null)
+            return
+        }
+
         try {
-            manager.addOnActiveSessionsChangedListener(sessionsChanged, component)
+            sessionsManager.addOnActiveSessionsChangedListener(sessionsChanged, component)
         } catch (error: SecurityException) {
             onChange(null)
             return
@@ -82,7 +88,7 @@ class MediaWatcher(
         watching = false
 
         try {
-            manager.removeOnActiveSessionsChangedListener(sessionsChanged)
+            manager?.removeOnActiveSessionsChangedListener(sessionsChanged)
         } catch (error: Exception) {
             /* Listener was never attached. */
         }
@@ -97,8 +103,14 @@ class MediaWatcher(
             return
         }
 
+        val sessionsManager = manager
+        if (sessionsManager == null) {
+            onChange(null)
+            return
+        }
+
         val sessions = try {
-            manager.getActiveSessions(component)
+            sessionsManager.getActiveSessions(component)
         } catch (error: SecurityException) {
             onChange(null)
             return
