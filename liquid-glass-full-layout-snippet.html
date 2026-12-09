@@ -1,0 +1,415 @@
+<style>
+  :root {
+    --lg-bg: #030305;
+    --lg-ink: #FFFFFF;
+    --lg-ink-dim: rgba(255,255,255,0.62);
+    --lg-accent: #C82B52;
+    --lg-track-bg: rgba(255,255,255,0.24);
+    --lg-thumb-rim: rgba(255,255,255,0.58);
+    --lg-thumb-w: 36px;
+    --lg-thumb-h: 24px;
+    --lg-track-h: 8px;
+    --lg-toggle-w: 82px;
+    --lg-toggle-h: 44px;
+    --lg-knob-w: 38px;
+    --lg-knob-travel: 36px;
+    --lg-on-color: #3B82F6;
+    --lg-off-color: rgba(255, 255, 255, 0.28);
+    --lg-toggle-glow: 0.24;
+    --lg-fallback-blur: 10.6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; display: grid; place-items: center;
+    background: var(--lg-bg); color: var(--lg-ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", "Inter", sans-serif;
+    overflow: hidden;
+  }
+  #lg-bg, #lg-gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  #lg-bg { z-index: 0; } #lg-gl { z-index: 1; }
+  .lg-stage-root { position: relative; z-index: 2; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+  .no-webgl [data-lg-surface] {
+    background: rgba(24,24,30,0.56);
+    backdrop-filter: blur(var(--lg-fallback-blur)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--lg-fallback-blur)) saturate(160%);
+    border: 1px solid rgba(255,255,255,0.18);
+  }
+  .lg-btn {
+    height: 52px; min-width: 172px; padding: 0 24px; border-radius: 999px;
+    border: none; background: transparent; color: var(--lg-ink);
+    font-weight: 700; font-size: 13.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .lg-btn > .lg-content { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+  .lg-cluster {
+    height: 50px; padding: 4px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .lg-cluster-item {
+    height: 42px; padding: 0 18px; border-radius: 999px; border: none; background: transparent;
+    color: var(--lg-ink-dim); font-weight: 600; font-size: 13px; cursor: pointer;
+  }
+  .lg-cluster-item.is-active { color: var(--lg-ink); background: color-mix(in srgb, var(--lg-accent) 26%, transparent); }
+  .lg-controls-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; }
+  .lg-slider-box {
+    position: relative; width: 268px; height: 48px; border-radius: 24px; padding: 0 16px;
+    display: flex; align-items: center; gap: 12px; touch-action: none; cursor: pointer;
+  }
+  .lg-slider-track { position: relative; flex: 1; height: var(--lg-track-h); border-radius: 999px; background: var(--lg-track-bg); }
+  .lg-slider-fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--lg-thumb-w) * 0.5 + (100% - var(--lg-thumb-w)) * var(--lg-pct, 0.68)); border-radius: 999px; background: var(--lg-accent); box-shadow: 0 0 12px color-mix(in srgb, var(--lg-accent) 45%, transparent); }
+  .lg-slider-thumb {
+    position: absolute; top: 50%; left: calc(var(--lg-thumb-w) * 0.5 + (100% - var(--lg-thumb-w)) * var(--lg-pct, 0.68));
+    width: var(--lg-thumb-w); height: var(--lg-thumb-h); border-radius: 999px;
+    transform: translate(-50%, -50%); pointer-events: none;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.32);
+  }
+  .lg-slider-val { font-family: monospace; font-size: 12px; font-weight: 700; min-width: 34px; text-align: right; color: var(--lg-ink); }
+  .lg-toggle-box {
+    position: relative; width: var(--lg-toggle-w); height: var(--lg-toggle-h); border-radius: 999px; padding: 4px;
+    border: none; background: transparent; cursor: pointer; display: inline-flex; align-items: center;
+  }
+  .lg-toggle-glow {
+    position: absolute; inset: 3px; border-radius: inherit; z-index: 1; pointer-events: none;
+    background: var(--lg-on-color); opacity: 0; transition: opacity 200ms ease;
+  }
+  .lg-toggle-box.is-on .lg-toggle-glow { opacity: var(--lg-toggle-glow, 0.24); }
+  .lg-toggle-knob {
+    position: absolute; top: 4px; left: 4px; width: var(--lg-knob-w); height: calc(var(--lg-toggle-h) - 8px); border-radius: 999px;
+    z-index: 4; box-shadow: 0 3px 10px rgba(0,0,0,0.32);
+    transition: transform 220ms cubic-bezier(0.22, 1.25, 0.36, 1);
+  }
+  .no-webgl .lg-slider-thumb, .no-webgl .lg-toggle-knob {
+    border: 1px solid var(--lg-thumb-rim);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.62), 0 4px 14px rgba(0,0,0,0.5);
+  }
+  .lg-toggle-box.is-on .lg-toggle-knob { transform: translateX(var(--lg-knob-travel)); }
+  .lg-toggle-ind { position: relative; z-index: 3; margin-left: 10px; font-size: 9.5px; font-weight: 700; color: var(--lg-off-color); display: inline-flex; align-items: center; }
+  .lg-toggle-ind.is-right { margin-left: auto; margin-right: 10px; }
+  .lg-toggle-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--lg-off-color); }
+  .lg-toggle-box.is-on .lg-toggle-dot { background: var(--lg-on-color); box-shadow: 0 0 10px var(--lg-on-color); }
+  .lg-toggle-box.is-on .lg-toggle-ind { color: var(--lg-on-color); }
+  .lg-card {
+    width: min(374px, 90vw); padding: 22px; border-radius: 24px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+  }
+  .lg-kicker { font-size: 11px; font-weight: 600; color: var(--lg-ink-dim); }
+  .lg-card-title { font-size: 20px; font-weight: 700; }
+  .lg-card-copy { font-size: 13px; line-height: 1.5; color: var(--lg-ink-dim); }
+  .lg-topbar-pill { width: min(374px, 90vw); height: 44px; padding: 0 16px; border-radius: 22px; display: flex; align-items: center; font-size: 13px; color: var(--lg-ink-dim); }
+  .lg-app-demo { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .lg-dock {
+    position: relative; height: 64px; padding: 5px; border-radius: 32px;
+    display: inline-flex; align-items: center; touch-action: none; cursor: grab; user-select: none;
+  }
+  .lg-dock-base {
+    position: relative; z-index: 2; display: flex; height: 100%;
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 var(--bx0, 0px), transparent var(--bx1, 0px), transparent var(--bx2, 0px), #000 var(--bx3, 0px), #000 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 var(--bx0, 0px), transparent var(--bx1, 0px), transparent var(--bx2, 0px), #000 var(--bx3, 0px), #000 100%);
+  }
+  .lg-dock-tab {
+    min-width: 78px; height: 100%; padding: 0 14px; border: none; background: transparent;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    color: var(--lg-ink-dim); font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .lg-dock-bubble {
+    position: absolute; top: 5px; left: 0; height: calc(100% - 10px);
+    border-radius: 999px; pointer-events: none; z-index: 4; will-change: transform, width; transition: none;
+  }
+  .lg-dock-lens {
+    position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  }
+  .lg-dock-lens-track { position: absolute; inset: 0 auto; height: 100%; display: flex; align-items: center; will-change: transform; }
+  .lg-dock-lens-item {
+    flex-shrink: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; color: var(--lg-ink); font-size: 11px; font-weight: 700;
+  }
+</style>
+<canvas id="lg-bg"></canvas>
+<canvas id="lg-gl"></canvas>
+<div class="lg-stage-root">
+  <div class="lg-app-demo">
+    <header class="lg-topbar-pill" data-lg-surface="0">Search optics or components…</header>
+    <article class="lg-card" data-lg-surface="0" data-lg-veil="1">
+    <span class="lg-kicker">Liquid Glass</span>
+    <h2 class="lg-card-title">Pure Optical Depth</h2>
+    <p class="lg-card-copy">Real-time WebGL refraction with spring physics and zero idle GPU usage.</p>
+    <button class="lg-btn" data-lg-surface="1" type="button"><span class="lg-content">Hydro Drop <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span></button>
+  </article>
+    <div class="lg-controls-row"><div class="lg-cluster" data-lg-surface="0">
+    <button class="lg-cluster-item is-active" type="button">Prism Lens</button>
+    <button class="lg-cluster-item" type="button">Hydro Drop</button>
+    <button class="lg-cluster-item" type="button">Velvet Crystal</button>
+  </div><div class="lg-slider-box" data-lg-surface="0">
+    <div class="lg-slider-track" style="--lg-pct:1.0000">
+      <div class="lg-slider-fill"></div>
+      <div class="lg-slider-thumb" data-lg-surface="1" data-lg-rim="0.55"></div>
+    </div>
+    <span class="lg-slider-val">100%</span>
+  </div><button class="lg-toggle-box is-on" data-lg-surface="0" type="button" aria-pressed="true" aria-label="Liquid Toggle">
+    <span class="lg-toggle-glow" aria-hidden="true"></span>
+    <span class="lg-toggle-ind"><span class="lg-toggle-dot"></span></span>
+    <span class="lg-toggle-knob" data-lg-surface="1" data-lg-rim="0.50"></span>
+  </button></div>
+    <nav class="lg-dock" data-lg-surface="0" role="tablist" aria-label="Bottom Navigation">
+    <div class="lg-dock-base">
+      <button class="lg-dock-tab" type="button" role="tab" aria-selected="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5 12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5H15v-6h-6v6H4.5A1.5 1.5 0 0 1 3 20v-9.5Z"/></svg><span>Home</span></button>
+      <button class="lg-dock-tab" type="button" role="tab" aria-selected="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3"/></svg><span>Optics</span></button>
+      <button class="lg-dock-tab" type="button" role="tab" aria-selected="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/></svg><span>Studio</span></button>
+      <button class="lg-dock-tab" type="button" role="tab" aria-selected="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span>Profile</span></button>
+    </div>
+    <div class="lg-dock-bubble" data-lg-surface="1" data-lg-zoom="1.24">
+      <div class="lg-dock-lens">
+        <div class="lg-dock-lens-track">
+          <div class="lg-dock-lens-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5 12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5H15v-6h-6v6H4.5A1.5 1.5 0 0 1 3 20v-9.5Z"/></svg><span>Home</span></div>
+          <div class="lg-dock-lens-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3"/></svg><span>Optics</span></div>
+          <div class="lg-dock-lens-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/></svg><span>Studio</span></div>
+          <div class="lg-dock-lens-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span>Profile</span></div>
+        </div>
+      </div>
+    </div>
+  </nav>
+  </div>
+</div>
+<script>
+  (() => {
+    const CFG = {"ior":2.4,"thickness":40,"bevel":1,"dispersion":1,"frost":0.11,"caustic":1.5,"lensZoom":1.24,"tint":"#FFFFFF","tintDensity":0,"edgeBorder":0.24,"cardVeil":0.26,"specular":0,"fresnel":0.02,"lightAzimuth":275,"lightElevation":10,"liquidMotion":0.45,"stiffness":340,"damping":26,"dragStretch":1,"toggleInd":"dot","thumbW":36,"lightMode":0};
+    const isBudget = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
+      (navigator.deviceMemory && navigator.deviceMemory <= 4) ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const bg = document.getElementById('lg-bg');
+    const ctx = bg.getContext('2d', { alpha: false });
+    const glCanvas = document.getElementById('lg-gl');
+    const glOpts = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'low-power' };
+    const gl = !reduceMotion && (glCanvas.getContext('webgl2', glOpts) || glCanvas.getContext('webgl', glOpts));
+
+    function drawBg() {
+      const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, isBudget ? 1.0 : 1.25);
+      bg.width = Math.max(1, Math.floor(w * dpr)); bg.height = Math.max(1, Math.floor(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = CFG.lightMode ? '#F2F2F6' : '#020204';
+      ctx.fillRect(0, 0, w, h);
+      const rad = ctx.createRadialGradient(w * 0.35, h * 0.45, 0, w * 0.35, h * 0.45, Math.min(w, h) * 0.42);
+      rad.addColorStop(0, CFG.lightMode ? 'rgba(158,27,59,0.20)' : 'rgba(158,27,59,0.34)');
+      rad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rad; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = CFG.lightMode ? 'rgba(14,14,18,0.08)' : 'rgba(255,255,255,0.085)';
+      ctx.lineWidth = 1; ctx.beginPath();
+      for (let x = (w % 48) * 0.5; x < w; x += 48) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+      for (let y = (h % 48) * 0.5; y < h; y += 48) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+      ctx.stroke();
+      ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '800 ' + Math.max(36, Math.min(w * 0.09, 118)) + 'px sans-serif';
+      ctx.fillStyle = CFG.lightMode ? 'rgba(14,14,18,0.14)' : 'rgba(255,255,255,0.14)';
+      ctx.fillText('LIQUID OPTICS', w * 0.5, h * 0.42);
+      ctx.strokeStyle = CFG.lightMode ? 'rgba(14,14,18,0.22)' : 'rgba(255,255,255,0.22)';
+      ctx.strokeText('SNELL · FRESNEL', w * 0.5, h * 0.58);
+      ctx.restore();
+    }
+
+    if (!gl) { document.body.classList.add('no-webgl'); drawBg(); window.addEventListener('resize', drawBg); }
+
+    const VS = 'attribute vec2 p;uniform vec4 r;varying vec2 v;void main(){v=p;vec2 s=r.xy+p*r.zw;gl_Position=vec4(s.x*2.-1.,1.-s.y*2.,0.,1.);}';
+    const FS = `precision highp float;varying vec2 v;uniform sampler2D bg;uniform vec4 r;uniform vec2 sz;
+      uniform float ior,thk,bev,dsp,frs,cst,zoom,td,spc,fres,lm,lightM,eb,mr,va;uniform vec3 tint,ld;uniform float tp;
+      float smax(float a,float b,float k){float h=max(k-abs(a-b),0.)/max(k,.0005);return max(a,b)+h*h*k*.25;}
+      float sd(vec2 p,vec2 b,float rd){vec2 q=abs(p)-b+rd;return min(max(q.x,q.y),0.)+length(max(q,0.))-rd;}
+      float sdS(vec2 p,vec2 b,float rd,float k){vec2 q=abs(p)-b+rd;return min(smax(q.x,q.y,k),0.)+length(max(q,0.))-rd;}
+      vec3 samp(vec2 uv,float b){vec2 u=clamp(uv,.002,.998);if(b<.0005)return texture2D(bg,u).rgb;float o=b*.78;
+        return texture2D(bg,clamp(uv+vec2(o,o),.002,.998)).rgb*.25+texture2D(bg,clamp(uv+vec2(-o,o),.002,.998)).rgb*.25
+        +texture2D(bg,clamp(uv+vec2(o,-o),.002,.998)).rgb*.25+texture2D(bg,clamp(uv+vec2(-o,-o),.002,.998)).rgb*.25;}
+      vec3 sampD(vec2 uv,float b){vec2 u=clamp(uv,.002,.998);if(b<.0005)return texture2D(bg,u).rgb;float o=b*.85;
+        return (texture2D(bg,clamp(uv+vec2(0.,o),.002,.998)).rgb+texture2D(bg,clamp(uv+vec2(o*.866,-o*.5),.002,.998)).rgb
+        +texture2D(bg,clamp(uv+vec2(-o*.866,-o*.5),.002,.998)).rgb)*.3333333;}
+      void main(){float a=sz.x/max(sz.y,1.);vec2 p=(v-.5)*vec2(a,1.),h=vec2(a*.5,.5);float rd=min(.46,a*.46);
+        float isD=(tp>.5&&tp<1.5)?1.:0.;float ins=isD>.5?mix(.01,.03,clamp(lm*.45,0.,1.)):.01;vec2 hb=h-ins;
+        float d=sd(p,hb,rd);float al=1.-smoothstep(-.009,.009,d);if(al<=.001)discard;
+        float minD=min(sz.x,sz.y),bw=mix(5.,min(26.,minD*.44),bev)/max(sz.y,1.),ed=clamp(-d/max(bw,.02),0.,1.);
+        vec2 bu=r.xy+v*r.zw;float br=frs*.013,thS=thk/16.;
+        if(ed>=.995&&isD<.5){vec3 col=samp(bu,br);float op=.18*td;if(op>.001)col=col*exp(-(1.-tint)*op*2.8)+tint*(op*.22);
+          if(va>.001)col=mix(col,lightM>.5?mix(vec3(.96),tint,.14):mix(vec3(.04,.04,.06),tint,.12),va);
+          gl_FragColor=vec4(clamp(col,0.,1.)*al,al);return;}
+        float sk=max(rd*0.720,bw*.9),e=.004,d0=sdS(p,hb,rd,sk);
+        vec2 g=vec2(sdS(p+vec2(e,0.),hb,rd,sk)-d0,sdS(p+vec2(0.,e),hb,rd,sk)-d0);float gl2=length(g);g=gl2>.0001?(g/gl2):vec2(0.);
+        float sl=pow(1.-ed,1.2)*(1.-smoothstep(.65,1.,ed))*.94;vec3 N=normalize(vec3(g*sl,sqrt(max(.08,1.-sl*sl)))),V=vec3(0.,0.,1.);
+        bu-=(v-.5)*r.zw*(clamp((zoom-1.)*.24,0.,.16)*(1.-ed*.35));vec3 col;float dp=dsp*.055,rs=.068*thS;
+        if(dp<.001||(ed>.82&&isD<.5)){col=samp(bu+refract(-V,N,1./max(1.01,ior)).xy*rs,br);}else{
+          col.r=sampD(bu+refract(-V,N,1./max(1.01,ior-dp)).xy*rs,br).r;
+          col.g=sampD(bu+refract(-V,N,1./max(1.01,ior)).xy*rs,br).g;
+          col.b=sampD(bu+refract(-V,N,1./max(1.01,ior+dp)).xy*rs,br).b;}
+        float op=mix(.18,1.,pow(1.-ed,1.45))*td;if(op>.001)col=col*exp(-(1.-tint)*op*2.8)+tint*(op*.22);
+        if(va>.001)col=mix(col,lightM>.5?mix(vec3(.96),tint,.14):mix(vec3(.04,.04,.06),tint,.12),va);
+        if(lightM>.5)col-=(1.-smoothstep(0.,.24,ed))*.07;
+        vec3 L=normalize(ld),H=normalize(L+V);float es=max(spc,mr*.55),ef=max(fres,mr),rm=smoothstep(.09,0.,abs(ed-.045));
+        col+=pow(max(dot(N,H),0.),64.)*1.05*es+pow(1.-max(dot(N,V),0.),3.)*ef*.52;
+        col+=(lightM>.5?vec3(.16):vec3(1.))*rm*max(eb,mr)*.5;
+        col+=pow(max(dot(N,normalize(vec3(-L.xy,.45))),0.),6.)*(1.-ed)*.28*cst*(isD>.5?1.:.4);
+        gl_FragColor=vec4(clamp(col,0.,1.)*al,al);}`;
+
+    let prog, tex, U = {};
+    const parseTint = (h) => { const n = parseInt(h.replace('#',''),16)||0xffffff; return [((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255]; };
+    const rgb = parseTint(CFG.tint);
+    if (gl) {
+      glCanvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); document.body.classList.add('no-webgl'); });
+      const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
+      prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0,1,0,0,1,0,1,1,0,1,1]), gl.STATIC_DRAW);
+      const pl = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(pl); gl.vertexAttribPointer(pl, 2, gl.FLOAT, false, 0, 0);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      ['bg','r','sz','ior','thk','bev','dsp','frs','cst','zoom','td','spc','fres','lm','lightM','eb','mr','va','tint','ld','tp'].forEach(k => U[k] = gl.getUniformLocation(prog, k));
+    }
+
+    const surfaces = Array.from(document.querySelectorAll('[data-lg-surface]'));
+    const docks = [];
+    document.querySelectorAll('.lg-dock').forEach((dock) => {
+      const bubble = dock.querySelector('.lg-dock-bubble');
+      const base = dock.querySelector('.lg-dock-base');
+      const track = dock.querySelector('.lg-dock-lens-track');
+      const tabs = Array.from(dock.querySelectorAll('.lg-dock-tab'));
+      const lensItems = Array.from(dock.querySelectorAll('.lg-dock-lens-item'));
+      let x = 5, tx = 5, w = 78, tw = 78, vx = 0, vw = 0, active = 0, drag = false, sx = 0, sbx = 0, lx = 0;
+      const syncTab = (i) => {
+        active = Math.max(0, Math.min(tabs.length - 1, i));
+        tabs.forEach((t, idx) => t.setAttribute('aria-selected', idx === active));
+        tx = tabs[active].offsetLeft + 5; tw = tabs[active].offsetWidth;
+        tabs.forEach((t, idx) => { if (lensItems[idx]) lensItems[idx].style.width = t.offsetWidth + 'px'; });
+        if (track) track.style.width = base.scrollWidth + 'px';
+      };
+      tabs.forEach((t, idx) => t.addEventListener('click', () => { syncTab(idx); wake(); }));
+      dock.addEventListener('pointerdown', (e) => { drag = true; dock.setPointerCapture(e.pointerId); sx = lx = e.clientX; sbx = x; wake(); });
+      dock.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        tx = Math.max(5, Math.min(dock.clientWidth - w - 5, sbx + (e.clientX - sx)));
+        vx = (e.clientX - lx) * 45; lx = e.clientX; wake();
+      });
+      const up = () => {
+        if (!drag) return; drag = false;
+        const r = dock.getBoundingClientRect(), rx = lx - r.left;
+        let best = 0, bd = 1e9;
+        tabs.forEach((t, i) => { const d = Math.abs(rx - (t.offsetLeft + t.offsetWidth * 0.5 + 5)); if (d < bd) { bd = d; best = i; } });
+        syncTab(best); wake();
+      };
+      dock.addEventListener('pointerup', up); dock.addEventListener('pointercancel', up);
+      syncTab(0); x = tx; w = tw;
+      docks.push({ step: (dt) => {
+        const ax = (tx - x) * CFG.stiffness - vx * CFG.damping; vx += ax * dt; x += vx * dt;
+        const aw = (tw - w) * CFG.stiffness - vw * CFG.damping; vw += aw * dt; w += vw * dt;
+        const sg = Math.min(Math.abs(vx) * 0.00038 * CFG.dragStretch, 0.28), sxF = 1 + sg, syF = 1 / Math.sqrt(sxF);
+        const cw = w * sxF, bx = x + (w - cw) * 0.5, ch = (dock.clientHeight - 10) * syF, dy = (dock.clientHeight - 10 - ch) * 0.5;
+        bubble.style.width = cw.toFixed(1) + 'px'; bubble.style.height = ch.toFixed(1) + 'px';
+        bubble.style.transform = 'translate3d(' + bx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0)';
+        const br = bx - 5;
+        base.style.setProperty('--bx0', Math.max(0, br - 4) + 'px'); base.style.setProperty('--bx1', Math.max(0, br + 2) + 'px');
+        base.style.setProperty('--bx2', Math.max(0, br + cw - 2) + 'px'); base.style.setProperty('--bx3', Math.max(0, br + cw + 4) + 'px');
+        if (track) {
+          const z = Math.min(1.20, 1 + (CFG.lensZoom - 1) * 0.48);
+          track.style.transformOrigin = (br + cw * 0.5).toFixed(1) + 'px center';
+          track.style.transform = 'translate3d(' + (5 - bx).toFixed(1) + 'px,0,0) scale(' + z.toFixed(3) + ')';
+        }
+        return drag || Math.abs(tx - x) > 0.1 || Math.abs(vx) > 0.2;
+      }});
+    });
+
+    document.querySelectorAll('.lg-slider-box').forEach((box) => {
+      const tr = box.querySelector('.lg-slider-track');
+      const th = box.querySelector('.lg-slider-thumb'), vl = box.querySelector('.lg-slider-val');
+      let dr = false;
+      const setX = (cx) => {
+        const b = tr.getBoundingClientRect(); if (b.width < 2) return;
+        const tw = th.getBoundingClientRect().width || CFG.thumbW || 36;
+        const u = Math.max(1, b.width - tw);
+        const p = Math.max(0, Math.min(1, (cx - (b.left + tw * 0.5)) / u)), s = Math.round(p * 100) + '%';
+        tr.style.setProperty('--lg-pct', p.toFixed(4)); if (vl) vl.textContent = s; wake();
+      };
+      box.addEventListener('pointerdown', (e) => { dr = true; box.setPointerCapture(e.pointerId); setX(e.clientX); });
+      box.addEventListener('pointermove', (e) => { if (dr) setX(e.clientX); });
+      const end = () => { dr = false; };
+      box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+    });
+
+    document.querySelectorAll('.lg-toggle-box').forEach((tg) => tg.addEventListener('click', () => {
+      const on = tg.classList.toggle('is-on'); tg.setAttribute('aria-pressed', on);
+      const ind = tg.querySelector('.lg-toggle-ind');
+      if (ind) {
+        ind.classList.toggle('is-right', !on);
+        if (CFG.toggleInd === 'text') ind.textContent = on ? 'ON' : 'OFF';
+        else if (CFG.toggleInd === 'icon') ind.textContent = on ? '✓' : '✕';
+      }
+      wake();
+    }));
+
+    document.querySelectorAll('.lg-cluster-item').forEach((it) => it.addEventListener('click', () => {
+      it.parentElement.querySelectorAll('.lg-cluster-item').forEach(c => c.classList.remove('is-active'));
+      it.classList.add('is-active');
+    }));
+
+    let raf = 0, last = performance.now(), bgDirty = true, texW = 0, texH = 0, inView = true;
+    const az = CFG.lightAzimuth * Math.PI / 180, el = CFG.lightElevation * Math.PI / 180;
+    const wake = () => { if (!raf && gl && inView) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+    const resize = () => {
+      drawBg(); bgDirty = true;
+      if (gl) {
+        const dpr = Math.min(window.devicePixelRatio || 1, isBudget ? 1.25 : 1.75);
+        glCanvas.width = Math.floor(window.innerWidth * dpr); glCanvas.height = Math.floor(window.innerHeight * dpr);
+        gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        if (texW !== bg.width || texH !== bg.height) {
+          texW = bg.width; texH = bg.height;
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, texW, texH, 0, gl.RGBA, gl.UNSIGNED_BYTE, bg);
+        } else {
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, bg);
+        }
+        bgDirty = false;
+      }
+      wake();
+    };
+    const tick = (now) => {
+      raf = 0; if (!inView) return;
+      const dt = Math.min((now - last) * 0.001, 0.05); last = now;
+      let busy = false;
+      docks.forEach(d => { if (d.step(dt)) busy = true; });
+      if (bgDirty) {
+        drawBg(); gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, bg);
+        bgDirty = false;
+      }
+      const vw = window.innerWidth, vh = window.innerHeight;
+      gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(prog); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(U.bg, 0);
+      gl.uniform1f(U.ior, CFG.ior); gl.uniform1f(U.thk, CFG.thickness); gl.uniform1f(U.bev, CFG.bevel);
+      gl.uniform1f(U.dsp, CFG.dispersion); gl.uniform1f(U.frs, CFG.frost); gl.uniform1f(U.cst, CFG.caustic);
+      gl.uniform1f(U.td, CFG.tintDensity); gl.uniform1f(U.spc, CFG.specular); gl.uniform1f(U.fres, CFG.fresnel);
+      gl.uniform1f(U.lm, CFG.liquidMotion); gl.uniform1f(U.lightM, CFG.lightMode); gl.uniform1f(U.eb, CFG.edgeBorder);
+      gl.uniform3f(U.tint, rgb[0], rgb[1], rgb[2]);
+      gl.uniform3f(U.ld, Math.cos(az)*Math.cos(el), Math.sin(az)*Math.cos(el), Math.max(0.15, Math.sin(el)));
+      surfaces.forEach((s) => {
+        const r = s.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
+        gl.uniform4f(U.r, r.left/vw, r.top/vh, r.width/vw, r.height/vh);
+        gl.uniform2f(U.sz, r.width, r.height);
+        gl.uniform1f(U.tp, Number(s.dataset.lgSurface || 0));
+        gl.uniform1f(U.zoom, Number(s.dataset.lgZoom || 1));
+        gl.uniform1f(U.mr, Number(s.dataset.lgRim || 0));
+        gl.uniform1f(U.va, Number(s.dataset.lgVeil || 0) * CFG.cardVeil);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      });
+      if (busy) raf = requestAnimationFrame(tick);
+    };
+    const rootEl = document.querySelector('.lg-stage-root');
+    if (rootEl && typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => wake()).observe(rootEl);
+    }
+    if (rootEl && typeof IntersectionObserver !== 'undefined') {
+      new IntersectionObserver((entries) => {
+        inView = entries[0] ? entries[0].isIntersecting : true;
+        if (inView) wake();
+      }, { threshold: 0.01 }).observe(rootEl);
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(wake);
+    window.addEventListener('resize', resize);
+    resize();
+    window.__LG_STANDALONE_READY__ = true;
+  })();
+</script>
