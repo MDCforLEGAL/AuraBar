@@ -78,6 +78,8 @@ desktop execution.
 
 ### Changed
 
+- AuraBar now launches directly into its top-centre notch. The centre-screen greeting animation is
+  gone, so the bar appears at once and quietly.
 - Global hotkeys now support four independent bindings instead of a single hard-coded Alt + Space.
 - The updater resolves its repository from assembly metadata, `AURABAR_REPOSITORY_URL` or the git
   remote instead of a hard-coded owner, and downloads to a unique `%TEMP%` file with PE validation.
