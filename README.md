@@ -9,6 +9,10 @@ glass inside a transparent WebView2 surface. A small vector companion, four liqu
 shelf, clipboard history, media controls and streaming answers from Freebuff, DeepSeek, Claude, OpenAI or
 any compatible endpoint.
 
+> **On the `android` branch:** this branch also carries the native Android app. Neo becomes a
+> draggable floating bubble over every app, with chat, shelf, clips, media, voice commands and APK
+> updates. See [ANDROID.md](ANDROID.md) and build with `gradle :app:assembleDebug`.
+
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![WPF](https://img.shields.io/badge/UI-WPF%20%2B%20WebView2-0C54C2?logo=windows&logoColor=white)](https://learn.microsoft.com/dotnet/desktop/wpf/)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4?logo=windows11&logoColor=white)](#requirements)

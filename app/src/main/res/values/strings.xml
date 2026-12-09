@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AuraBar</string>
+    <string name="settings_title">AuraBar Settings</string>
+    <string name="listener_label">AuraBar media access</string>
+    <string name="notification_channel">Neo floating bubble</string>
+    <string name="notification_title">Neo is on your screen</string>
+    <string name="notification_text">Tap to open AuraBar settings. Drag Neo to any edge.</string>
+</resources>

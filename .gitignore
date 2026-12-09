@@ -78,3 +78,14 @@ $RECYCLE.BIN/
 *.dmp
 *.mdmp
 crash.log
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+*.keystore
+captures/
+.externalNativeBuild/
+.cxx/
