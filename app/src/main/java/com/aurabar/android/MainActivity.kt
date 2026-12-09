@@ -454,7 +454,7 @@ private fun SetupScreen(
             Spacer(Modifier.height(18.dp))
 
             Text(
-                "AuraBar 0.1.0 for Android · MIT · no telemetry",
+                "AuraBar 0.1.1 for Android · MIT · no telemetry",
                 fontSize = 9.sp,
                 color = Color(0xFF5C6472),
                 modifier = Modifier
