@@ -1176,6 +1176,305 @@ code { font-family: var(--mono); }
 
 .hint:hover { color: var(--ink); border-color: var(--line-strong); background: var(--field); }
 
+/* mobile/desktop preview switch */
+.preview-switch {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: 20px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.preview-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.preview-tab span {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+}
+
+.preview-tab:hover { color: var(--ink); }
+
+.preview-tab.is-active {
+  color: #04101f;
+  background: linear-gradient(180deg, #bfe0ff, #7cc4ff);
+  box-shadow: 0 6px 18px rgba(59, 130, 246, 0.24);
+}
+
+.preview-tab.is-active span { color: rgba(4, 16, 31, 0.62); }
+
+/* android phone preview */
+.preview-section.mode-mobile .preview-hints { display: none; }
+
+.phone-stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 8px 0 4px;
+}
+
+.phone-stage[hidden] { display: none; }
+
+.phone-glow {
+  position: absolute;
+  top: 8%;
+  width: min(520px, 86%);
+  height: 68%;
+  background: radial-gradient(closest-side, rgba(59, 130, 246, 0.2), transparent 72%);
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+.phone {
+  position: relative;
+  z-index: 1;
+  width: min(304px, 82vw);
+  aspect-ratio: 9 / 19;
+  padding: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 44px;
+  background: linear-gradient(160deg, #17171b, #010102 46%, #0b0b0d);
+  box-shadow:
+    0 44px 100px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.phone::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 74px;
+  height: 19px;
+  border-radius: 999px;
+  background: #000;
+  z-index: 6;
+}
+
+.phone-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 36px;
+  background: #000;
+  isolation: isolate;
+}
+
+.phone-wallpaper {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(260px 220px at 76% 12%, rgba(37, 99, 235, 0.34), transparent 68%),
+    radial-gradient(220px 260px at 14% 82%, rgba(14, 116, 144, 0.22), transparent 70%),
+    linear-gradient(168deg, #0a101c 0%, #05070b 52%, #000 100%);
+}
+
+.phone-status {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px 0;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: #d7e3f5;
+}
+
+.phone-status-icons { display: flex; align-items: flex-end; gap: 4px; }
+.phone-status-icons i { width: 10px; height: 7px; border-radius: 1.5px; background: rgba(215, 227, 245, 0.72); }
+.phone-status-icons i:nth-child(2) { height: 9px; }
+.phone-status-icons i:nth-child(3) { height: 6px; border-radius: 50%; }
+
+.phone-widget {
+  position: absolute;
+  top: 52px;
+  left: 14px;
+  right: 14px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(20, 22, 28, 0.9), rgba(5, 6, 8, 0.92));
+  backdrop-filter: blur(16px);
+}
+
+.phone-widget b { font-size: 12.5px; font-weight: 650; letter-spacing: -0.01em; }
+.phone-widget em { font-style: normal; font-size: 9px; color: var(--muted); }
+.phone-widget-bar { margin-top: 8px; height: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.phone-widget-bar i { display: block; width: 42%; height: 100%; border-radius: inherit; background: #7cc4ff; }
+
+.phone-apps {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 72px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px 14px;
+}
+
+.phone-apps span {
+  aspect-ratio: 1;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
+}
+
+.phone-apps span:nth-child(3n) { border-radius: 50%; }
+.phone-apps span:nth-child(4n) { background: linear-gradient(160deg, rgba(59, 130, 246, 0.28), rgba(29, 78, 216, 0.08)); }
+
+.phone-nav {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  height: 20px;
+}
+
+.phone-nav span {
+  width: 106px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.phone-bubble {
+  position: absolute;
+  top: 48%;
+  left: calc(100% - 76px);
+  z-index: 5;
+  --neo-size: 62px;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  transition: left 0.55s cubic-bezier(0.22, 1.35, 0.36, 1), top 0.34s cubic-bezier(0.22, 1.2, 0.36, 1), opacity 0.2s ease, transform 0.2s ease;
+}
+
+.phone-bubble.is-dragging {
+  cursor: grabbing;
+  transition: none;
+  transform: scale(1.04);
+}
+
+.phone-bubble.is-snapping { transition: left 0.55s cubic-bezier(0.22, 1.35, 0.36, 1), top 0.34s cubic-bezier(0.22, 1.2, 0.36, 1); }
+.phone-bubble[hidden] { display: none; }
+
+.phone-hidezone {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  bottom: 34px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border: 1px dashed rgba(124, 196, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(6, 10, 16, 0.55);
+  color: rgba(191, 219, 254, 0.72);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.phone-screen.is-dragging-bubble .phone-hidezone { opacity: 1; }
+.phone-screen.is-tucked .phone-hidezone { opacity: 1; pointer-events: auto; border-style: solid; }
+
+.phone-card {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 62px;
+  z-index: 5;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  background: rgba(6, 6, 8, 0.96);
+  box-shadow: 0 20px 38px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(14px);
+  animation: phone-card-in 0.22s ease-out;
+}
+
+.phone-card[hidden] { display: none; }
+
+.phone-card-head { display: flex; align-items: center; justify-content: space-between; }
+.phone-card-head b { font-size: 11px; font-weight: 650; }
+
+.phone-card-close {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.phone-card p { margin: 7px 0 9px; font-size: 10px; line-height: 1.5; color: var(--muted); }
+
+.phone-card-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+
+.phone-card-actions i {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 8px;
+  font-style: normal;
+  color: var(--faint);
+}
+
+.phone-caption {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.phone-caption b { color: var(--ink); font-weight: 600; }
+
+@keyframes phone-card-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
 /* ------------------------------------------------------------------ bento */
 .bento {
   display: grid;

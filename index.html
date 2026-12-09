@@ -94,8 +94,17 @@
       <h2>Touch the glass.</h2>
       <p class="section-lede">
         The real interaction model, rebuilt in the browser. Hover the notch to bloom the lenses, pet Neo,
-        run a liquid copy, open the chat or drop a file on the shelf.
+        run a liquid copy, open the chat or drop a file on the shelf. Switch to Mobile to drag the
+        Android bubble around an OLED phone screen.
       </p>
+      <div class="preview-switch" role="tablist" aria-label="Preview platform">
+        <button type="button" class="preview-tab is-active" data-preview-mode="desktop" role="tab" aria-selected="true">
+          Desktop <span>Windows notch</span>
+        </button>
+        <button type="button" class="preview-tab" data-preview-mode="mobile" role="tab" aria-selected="false">
+          Mobile <span>Android bubble</span>
+        </button>
+      </div>
     </div>
 
     <div class="desktop reveal" id="desktop">
@@ -208,6 +217,44 @@
         <span class="tb-apps"><i></i><i></i><i></i></span>
         <span class="tb-clock">10:42<br><small>07/12</small></span>
       </div>
+    </div>
+
+    <div class="phone-stage" id="phoneStage" hidden>
+      <div class="phone-glow" aria-hidden="true"></div>
+      <div class="phone" id="phoneFrame">
+        <div class="phone-screen" id="phoneScreen">
+          <div class="phone-status" aria-hidden="true">
+            <span>9:41</span>
+            <span class="phone-status-icons"><i></i><i></i><i></i></span>
+          </div>
+          <div class="phone-wallpaper" aria-hidden="true"></div>
+          <div class="phone-widget" aria-hidden="true">
+            <span class="mono-tag">now playing</span>
+            <b>Midnight Drive</b>
+            <em>Mochy Desktop Music</em>
+            <span class="phone-widget-bar"><i></i></span>
+          </div>
+          <div class="phone-apps" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div class="phone-bubble neo" id="bubbleNeo" data-bubble aria-hidden="true">
+            <span class="neo-shine"></span>
+            <span class="neo-eyes"><span class="neo-eye neo-eye-l"></span><span class="neo-eye neo-eye-r"></span></span>
+            <span class="neo-ripple"></span>
+          </div>
+          <div class="phone-hidezone" id="phoneHideZone" aria-hidden="true">
+            <span>Drag here to hide</span>
+          </div>
+          <div class="phone-card" id="phoneCard" hidden>
+            <div class="phone-card-head"><b>Neo</b><button type="button" class="phone-card-close" id="phoneCardClose" aria-label="Close the Neo card">✕</button></div>
+            <p>Hi. Drag me to any edge. Tap me to open this card, or drop me on the hide zone to tuck me away.</p>
+            <span class="phone-card-actions"><i>Ask AI</i><i>Clipboard</i><i>Shelf</i></span>
+          </div>
+          <div class="phone-nav" aria-hidden="true"><span></span></div>
+        </div>
+      </div>
+      <p class="phone-caption"><b>Drag Neo.</b> Let go and it springs to the nearest edge. Tap the bubble for the card.</p>
     </div>
 
     <div class="preview-hints reveal">
@@ -434,12 +481,12 @@
           <span class="platform-state">Coming soon</span>
         </button>
 
-        <button type="button" class="platform" disabled aria-disabled="true">
+        <button type="button" class="platform" data-platform="android">
           <span class="platform-icon">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.4 18.6h3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
           </span>
-          <span class="platform-body"><b>Android</b><em>Companion</em></span>
-          <span class="platform-state">Coming soon</span>
+          <span class="platform-body"><b>Android</b><em>Floating Neo bubble</em></span>
+          <span class="platform-state available"><span class="state-dot"></span>Available</span>
         </button>
 
         <button type="button" class="platform" disabled aria-disabled="true">
@@ -451,7 +498,7 @@
         </button>
       </section>
 
-      <section class="releases" id="stepReleases" hidden aria-label="Windows releases">
+      <section class="releases" id="stepReleases" hidden aria-label="Platform releases">
         <div class="releases-head">
           <button type="button" class="back-btn" id="backToPlatforms">
             <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>

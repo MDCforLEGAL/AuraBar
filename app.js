@@ -402,7 +402,7 @@
     history: 'Every finished chat is written to %AppData%\\AuraBar\\chats.json with an auto title. Open the history drawer to reopen or hold-to-delete one.',
     glass: 'The pill is a 2D signed-distance field: capsules and circles blended with a smin, traced by marching squares, then lit with crown and caustic passes at 60 fps.',
     copy: 'Copying splits a blue capsule downward through the hourglass neck. Nothing ever clips above the top of the monitor.',
-    download: 'Pick Windows in the platform grid. The release list is fetched live from GitHub Releases, with every historical version and direct .exe links.'
+    download: 'Pick Windows or Android in the platform grid. The release list is fetched live from GitHub Releases, with every historical version and direct .exe or .apk links.'
   };
 
   function pickReply(prompt) {
@@ -807,6 +807,233 @@
     return html || '<p>No notes provided for this release.</p>';
   }
 
+  /* ------------------------------------------------ android phone preview */
+  var phoneScreen = $('#phoneScreen');
+  var bubble = $('#bubbleNeo');
+  var phoneCard = $('#phoneCard');
+  var phoneCardClose = $('#phoneCardClose');
+  var hideZone = $('#phoneHideZone');
+  var bubbleSize = 62;
+  var bubblePos = null;
+  var dragState = null;
+  var bubbleMoved = 0;
+  var bubbleSnapTimer = 0;
+
+  function bubbleMetrics() {
+    if (!phoneScreen) {
+      return null;
+    }
+
+    return { w: phoneScreen.clientWidth, h: phoneScreen.clientHeight };
+  }
+
+  function clampBubble(x, y) {
+    var metrics = bubbleMetrics();
+
+    if (!metrics) {
+      return { x: x, y: y };
+    }
+
+    return {
+      x: clamp(x, 8, Math.max(8, metrics.w - bubbleSize - 8)),
+      y: clamp(y, 54, Math.max(54, metrics.h - bubbleSize - 34))
+    };
+  }
+
+  function setBubble(x, y, animate) {
+    if (!bubble) {
+      return;
+    }
+
+    var next = clampBubble(x, y);
+    bubble.classList.toggle('is-snapping', !!animate);
+    bubble.style.left = Math.round(next.x) + 'px';
+    bubble.style.top = Math.round(next.y) + 'px';
+    bubblePos = next;
+  }
+
+  function resetBubble() {
+    if (!bubble || !phoneScreen) {
+      return;
+    }
+
+    phoneScreen.classList.remove('is-tucked', 'is-dragging-bubble');
+    bubble.hidden = false;
+
+    var metrics = bubbleMetrics();
+
+    if (!metrics || !metrics.w) {
+      return;
+    }
+
+    bubble.classList.remove('is-snapping');
+    setBubble(metrics.w - bubbleSize - 14, Math.round(metrics.h * 0.52), false);
+  }
+
+  function snapBubble() {
+    var metrics = bubbleMetrics();
+
+    if (!bubble || !metrics || !bubblePos) {
+      return;
+    }
+
+    var targetX = bubblePos.x + bubbleSize / 2 < metrics.w / 2 ? 14 : metrics.w - bubbleSize - 14;
+    var targetY = clampBubble(targetX, bubblePos.y).y;
+
+    setBubble(targetX, targetY, true);
+    window.clearTimeout(bubbleSnapTimer);
+    bubbleSnapTimer = window.setTimeout(function () {
+      if (bubble) {
+        bubble.classList.remove('is-snapping');
+      }
+    }, 680);
+  }
+
+  function tuckBubble() {
+    if (!bubble || !phoneScreen) {
+      return;
+    }
+
+    phoneScreen.classList.add('is-tucked');
+    phoneScreen.classList.remove('is-dragging-bubble');
+    bubble.classList.remove('is-snapping');
+    bubble.hidden = true;
+
+    if (phoneCard) {
+      phoneCard.hidden = true;
+    }
+  }
+
+  function endBubbleDrag(event) {
+    if (!dragState) {
+      return;
+    }
+
+    dragState = null;
+    bubble.classList.remove('is-dragging');
+    phoneScreen.classList.remove('is-dragging-bubble');
+
+    var zoneRect = hideZone ? hideZone.getBoundingClientRect() : null;
+    var overHide = zoneRect &&
+      event.clientX >= zoneRect.left && event.clientX <= zoneRect.right &&
+      event.clientY >= zoneRect.top && event.clientY <= zoneRect.bottom;
+
+    if (overHide) {
+      tuckBubble();
+      return;
+    }
+
+    if (bubbleMoved < 6) {
+      if (phoneCard) {
+        phoneCard.hidden = !phoneCard.hidden;
+      }
+
+      bubble.classList.remove('is-bouncing');
+      void bubble.offsetWidth;
+      bubble.classList.add('is-bouncing');
+      return;
+    }
+
+    snapBubble();
+  }
+
+  if (bubble && phoneScreen) {
+    bubble.addEventListener('pointerdown', function (event) {
+      event.preventDefault();
+
+      var rect = bubble.getBoundingClientRect();
+      dragState = { dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+      bubbleMoved = 0;
+      bubble.classList.remove('is-snapping', 'is-bouncing');
+      bubble.classList.add('is-dragging');
+      phoneScreen.classList.add('is-dragging-bubble');
+
+      if (phoneCard) {
+        phoneCard.hidden = true;
+      }
+
+      try {
+        bubble.setPointerCapture(event.pointerId);
+      } catch (error) {
+        /* pointer capture is optional */
+      }
+    });
+
+    bubble.addEventListener('pointermove', function (event) {
+      if (!dragState || !bubblePos) {
+        return;
+      }
+
+      var screenRect = phoneScreen.getBoundingClientRect();
+      var x = event.clientX - screenRect.left - dragState.dx;
+      var y = event.clientY - screenRect.top - dragState.dy;
+
+      bubbleMoved += Math.abs(x - bubblePos.x) + Math.abs(y - bubblePos.y);
+      setBubble(x, y, false);
+    });
+
+    bubble.addEventListener('pointerup', endBubbleDrag);
+    bubble.addEventListener('pointercancel', endBubbleDrag);
+  }
+
+  if (phoneCardClose) {
+    phoneCardClose.addEventListener('click', function () {
+      if (phoneCard) {
+        phoneCard.hidden = true;
+      }
+    });
+  }
+
+  if (hideZone) {
+    hideZone.addEventListener('click', function () {
+      if (phoneScreen && phoneScreen.classList.contains('is-tucked')) {
+        resetBubble();
+      }
+    });
+  }
+
+  /* ------------------------------------------------------ preview switch */
+  var previewTabs = $$('[data-preview-mode]');
+  var desktopStage = $('#desktop');
+  var phoneStage = $('#phoneStage');
+
+  function setPreviewMode(mode) {
+    previewTabs.forEach(function (tab) {
+      var active = tab.getAttribute('data-preview-mode') === mode;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    if (desktopStage) {
+      desktopStage.hidden = mode !== 'desktop';
+    }
+
+    if (phoneStage) {
+      phoneStage.hidden = mode !== 'mobile';
+    }
+
+    var section = $('.preview-section');
+    if (section) {
+      section.classList.toggle('mode-mobile', mode === 'mobile');
+    }
+
+    if (mode === 'mobile') {
+      window.requestAnimationFrame(resetBubble);
+    }
+  }
+
+  previewTabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      setPreviewMode(tab.getAttribute('data-preview-mode'));
+    });
+  });
+
+  window.addEventListener('resize', function () {
+    if (phoneStage && !phoneStage.hidden && bubblePos && !phoneScreen.classList.contains('is-tucked')) {
+      snapBubble();
+    }
+  }, { passive: true });
+
   /* ------------------------------------------------------------- releases */
   var modal = $('#downloadModal');
   var modalTitle = $('#modalTitle');
@@ -915,7 +1142,34 @@
     }
   }
 
-  function showWindowsStep() {
+  var PLATFORM_COPY = {
+    windows: {
+      title: 'Windows releases',
+      lead: 'Latest build first, then every historical version straight from GitHub.',
+      file: '.exe',
+      none: 'No Windows .exe attached to this release.',
+      empty: 'No Windows releases published yet.',
+      repo: 'View on GitHub Repository',
+      repoUrl: function () { return repo.url; }
+    },
+    android: {
+      title: 'Android releases',
+      lead: 'Every APK from GitHub, newest first. Install it on any Android 8.0+ phone.',
+      file: '.apk',
+      none: 'No Android .apk attached to this release.',
+      empty: 'No Android builds published yet.',
+      repo: 'Open the android branch',
+      repoUrl: function () { return repo.url + '/tree/android'; }
+    }
+  };
+
+  var currentPlatform = 'windows';
+
+  function showReleasesStep(platform) {
+    var copy = PLATFORM_COPY[platform] || PLATFORM_COPY.windows;
+
+    currentPlatform = platform;
+
     if (stepPlatforms) {
       stepPlatforms.hidden = true;
     }
@@ -925,11 +1179,17 @@
     }
 
     if (modalTitle) {
-      modalTitle.textContent = 'Windows releases';
+      modalTitle.textContent = copy.title;
     }
 
     if (modalLead) {
-      modalLead.textContent = 'Latest build first, then every historical version straight from GitHub.';
+      modalLead.textContent = copy.lead;
+    }
+
+    var repoButton = $('#repoButton');
+    if (repoButton) {
+      repoButton.href = copy.repoUrl();
+      repoButton.childNodes[0].nodeValue = copy.repo + ' ';
     }
 
     loadReleases();
@@ -992,10 +1252,28 @@
     return exe || fallback;
   }
 
-  function renderRelease(release, isLatest) {
+  function pickAndroidAsset(release) {
+    var assets = (release && release.assets) || [];
+    var apk = null;
+
+    assets.forEach(function (asset) {
+      if (!apk && /\.apk$/i.test(asset.name || '')) {
+        apk = asset;
+      }
+    });
+
+    return apk;
+  }
+
+  function pickAsset(release, platform) {
+    return platform === 'android' ? pickAndroidAsset(release) : pickWindowsAsset(release);
+  }
+
+  function renderRelease(release, isLatest, platform) {
+    var copy = PLATFORM_COPY[platform] || PLATFORM_COPY.windows;
     var tag = release.tag_name || 'untitled';
     var name = release.name && release.name !== tag ? release.name : '';
-    var asset = pickWindowsAsset(release);
+    var asset = pickAsset(release, platform);
     var notes = renderMarkdown(release.body);
     var assetsCount = (release.assets || []).length;
 
@@ -1056,7 +1334,7 @@
         '<path d="M8 2v8m0 0 3.2-3.2M8 10 4.8 6.8M3 12.6h10" fill="none" stroke="currentColor" ' +
         'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
         '<span></span>';
-      link.querySelector('span').textContent = 'Download ' + (asset.name || '.exe');
+      link.querySelector('span').textContent = 'Download ' + (asset.name || copy.file);
       foot.appendChild(link);
 
       var meta = document.createElement('span');
@@ -1067,7 +1345,7 @@
     } else {
       var missing = document.createElement('span');
       missing.className = 'release-meta';
-      missing.textContent = 'No Windows .exe attached to this release.';
+      missing.textContent = copy.none;
       foot.appendChild(missing);
     }
 
@@ -1091,13 +1369,15 @@
       return;
     }
 
+    var platform = currentPlatform;
+    var copy = PLATFORM_COPY[platform] || PLATFORM_COPY.windows;
     var published = list.filter(function (release) {
-      return release && !release.draft;
+      return release && !release.draft && pickAsset(release, platform);
     });
 
     if (!published.length) {
-      setStatus('No releases yet');
-      releaseError('No releases published yet.', null);
+      setStatus('No ' + (platform === 'android' ? 'Android' : 'Windows') + ' builds yet');
+      releaseError(copy.empty, null);
       return;
     }
 
@@ -1105,10 +1385,10 @@
       ' · latest ' + (published[0].tag_name || ''));
 
     releaseList.innerHTML = '';
-    releaseList.appendChild(renderRelease(published[0], true));
+    releaseList.appendChild(renderRelease(published[0], true, platform));
 
     published.slice(1).forEach(function (release) {
-      releaseList.appendChild(renderRelease(release, false));
+      releaseList.appendChild(renderRelease(release, false, platform));
     });
   }
 
@@ -1213,8 +1493,10 @@
         return;
       }
 
-      if (platform.getAttribute('data-platform') === 'windows') {
-        showWindowsStep();
+      var target = platform.getAttribute('data-platform');
+
+      if (target === 'windows' || target === 'android') {
+        showReleasesStep(target);
       }
     });
   });
