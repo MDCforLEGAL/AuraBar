@@ -195,9 +195,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private int _autoCollapseSeconds = AppSettings.DefaultAutoCollapseSeconds;
 
     [ObservableProperty]
-    private bool _startupIntroEnabled = true;
-
-    [ObservableProperty]
     private bool _voiceControlEnabled;
 
     [ObservableProperty]
@@ -250,7 +247,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         FoleyEnabled = settings.FoleyEnabled;
         AutoHoverExpand = settings.AutoHoverExpand;
         AutoCollapseSeconds = settings.AutoCollapseSeconds;
-        StartupIntroEnabled = settings.StartupIntroEnabled;
         VoiceControlEnabled = settings.VoiceControlEnabled;
         IsPureOled = settings.GlassMode == GlassModes.PureOled;
 
@@ -1697,17 +1693,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _settingsService.Current.AutoCollapseSeconds = clamped;
-        Persist();
-    }
-
-    partial void OnStartupIntroEnabledChanged(bool value)
-    {
-        if (_initializing)
-        {
-            return;
-        }
-
-        _settingsService.Current.StartupIntroEnabled = value;
         Persist();
     }
 

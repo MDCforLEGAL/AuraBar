@@ -48,20 +48,8 @@ public partial class App : Application
         var window = new MainWindow(viewModel, settingsService, chatHistoryService);
         MainWindow = window;
 
-        if (settingsService.Current.StartupIntroEnabled)
-        {
-            var intro = new StartupIntroWindow();
-            intro.Finished += (_, _) =>
-            {
-                window.Show();
-                window.Activate();
-            };
-            intro.Show();
-        }
-        else
-        {
-            window.Show();
-        }
+        window.Show();
+        window.Activate();
 
         _ = mediaService.InitializeAsync();
         _ = viewModel.RunStartupUpdateCheckAsync();
