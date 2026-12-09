@@ -1034,6 +1034,113 @@
     }
   }, { passive: true });
 
+  /* ------------------------------------------------------- optical themes */
+  var previewSection = $('.preview-section');
+  var themeOptions = $$('.theme-option');
+  var presetOptions = $$('.preset-option');
+  var presetSeg = $('#presetSeg');
+  var opticalState = { x: 0.32, y: 0.05, tx: 0.32, ty: 0.05, raf: 0, lastMove: 0 };
+
+  function setOpticalTheme(theme) {
+    if (!previewSection) {
+      return;
+    }
+
+    previewSection.dataset.theme = theme;
+    var liquid = theme === 'liquid';
+
+    if (presetSeg) {
+      presetSeg.hidden = !liquid;
+    }
+
+    themeOptions.forEach(function (option) {
+      var active = option.getAttribute('data-theme') === theme;
+      option.classList.toggle('is-active', active);
+      option.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    wakeOptics();
+  }
+
+  function setLiquidPreset(preset) {
+    if (!previewSection) {
+      return;
+    }
+
+    previewSection.dataset.preset = preset;
+    previewSection.style.setProperty('--lx', '30%');
+    previewSection.style.setProperty('--ly', '0%');
+
+    presetOptions.forEach(function (option) {
+      var active = option.getAttribute('data-preset') === preset;
+      option.classList.toggle('is-active', active);
+      option.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    wakeOptics();
+  }
+
+  function opticsTick(now) {
+    if (!previewSection) {
+      return;
+    }
+
+    opticalState.raf = 0;
+    opticalState.lastMove = opticalState.lastMove || now;
+
+    opticalState.x += (opticalState.tx - opticalState.x) * 0.16;
+    opticalState.y += (opticalState.ty - opticalState.y) * 0.16;
+
+    previewSection.style.setProperty('--lx', (opticalState.x * 100).toFixed(2) + '%');
+    previewSection.style.setProperty('--ly', (opticalState.y * 100).toFixed(2) + '%');
+
+    var settled = Math.abs(opticalState.tx - opticalState.x) < 0.002 &&
+      Math.abs(opticalState.ty - opticalState.y) < 0.002;
+    var tail = now - opticalState.lastMove < 1200;
+
+    if (!settled || tail) {
+      opticalState.raf = window.requestAnimationFrame(opticsTick);
+    }
+  }
+
+  function wakeOptics() {
+    if (!previewSection || opticalState.raf) {
+      return;
+    }
+
+    opticalState.lastMove = performance.now();
+    opticalState.raf = window.requestAnimationFrame(opticsTick);
+  }
+
+  themeOptions.forEach(function (option) {
+    option.addEventListener('click', function () {
+      setOpticalTheme(option.getAttribute('data-theme'));
+    });
+  });
+
+  presetOptions.forEach(function (option) {
+    option.addEventListener('click', function () {
+      setLiquidPreset(option.getAttribute('data-preset'));
+    });
+  });
+
+  if (previewSection) {
+    setOpticalTheme('glass');
+    setLiquidPreset('hydro');
+
+    previewSection.addEventListener('pointermove', function (event) {
+      var rect = previewSection.getBoundingClientRect();
+
+      if (!rect.width || !rect.height) {
+        return;
+      }
+
+      opticalState.tx = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+      opticalState.ty = clamp((event.clientY - rect.top) / rect.height, 0, 1);
+      wakeOptics();
+    }, { passive: true });
+  }
+
   /* ------------------------------------------------------------- releases */
   var modal = $('#downloadModal');
   var modalTitle = $('#modalTitle');

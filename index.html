@@ -107,6 +107,20 @@
       </div>
     </div>
 
+    <div class="theme-bar reveal">
+      <span class="theme-bar-label">Optical theme</span>
+      <div class="theme-seg" role="tablist" aria-label="Optical theme">
+        <button type="button" class="theme-option" data-theme="pureoled" role="tab" aria-selected="false">Pure OLED</button>
+        <button type="button" class="theme-option is-active" data-theme="glass" role="tab" aria-selected="true">Smoked Glass</button>
+        <button type="button" class="theme-option" data-theme="liquid" role="tab" aria-selected="false">Clean Liquid Glass</button>
+      </div>
+      <div class="preset-seg" id="presetSeg" role="tablist" aria-label="Liquid preset" hidden>
+        <button type="button" class="preset-option is-active" data-preset="hydro">Hydro Drop</button>
+        <button type="button" class="preset-option" data-preset="prism">Prism Lens</button>
+        <button type="button" class="preset-option" data-preset="velvet">Velvet Crystal</button>
+      </div>
+    </div>
+
     <div class="desktop reveal" id="desktop">
       <div class="wallpaper" aria-hidden="true"></div>
 
@@ -340,11 +354,28 @@
           <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
         </div>
       </article>
+      <article class="card card-wide reveal optical-card" data-spotlight>
+        <div class="card-top">
+          <span class="card-kicker">06 · Optics</span>
+          <span class="card-badge">Zero idle GPU</span>
+        </div>
+        <h3>Optical themes, one sleeping engine</h3>
+        <p>
+          Switch between Pure OLED, Smoked Optical Glass and Clean Liquid Glass with Hydro Drop, Prism
+          Lens and Velvet Crystal. The refraction loop stops the moment the pointer rests, then wakes at
+          60 fps for hover, drag and Neo.
+        </p>
+        <div class="theme-showcase" aria-hidden="true">
+          <span class="theme-chip chip-oled"><i></i>Pure OLED</span>
+          <span class="theme-chip chip-smoke"><i></i>Smoked</span>
+          <span class="theme-chip chip-liquid"><i></i>Liquid</span>
+        </div>
+      </article>
     </div>
 
     <article class="card card-row reveal" data-spotlight>
       <div>
-        <span class="card-kicker">06 · Updates</span>
+        <span class="card-kicker">07 · Updates</span>
         <h3>Auto-updater, without a service</h3>
         <p>
           AuraBar checks GitHub Releases on launch, downloads the new build and swaps itself in place.
