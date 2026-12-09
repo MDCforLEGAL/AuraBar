@@ -45,4 +45,17 @@ data class ShelfItem(
 object AppThemeMode {
     const val PURE_OLED = "pure"
     const val SMOKED_GLASS = "glass"
+    const val CLEAN_LIQUID = "clean"
+}
+
+object LiquidPreset {
+    const val HYDRO = "hydro"
+    const val PRISM = "prism"
+    const val VELVET = "velvet"
+
+    fun normalized(value: String?): String = when (value) {
+        PRISM -> PRISM
+        VELVET -> VELVET
+        else -> HYDRO
+    }
 }

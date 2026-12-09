@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aurabar.android.data.AiEndpoint
 import com.aurabar.android.data.AppThemeMode
+import com.aurabar.android.data.LiquidPreset
 import com.aurabar.android.media.MediaNotificationListener
 import com.aurabar.android.service.OverlayService
 import com.aurabar.android.update.AppUpdater
@@ -114,6 +115,7 @@ private fun SettingsScreen(
     val settings = app.settings
 
     var theme by remember(tick) { mutableStateOf(settings.theme) }
+    var liquidPreset by remember(tick) { mutableStateOf(settings.liquidPreset) }
     var bubbleSize by remember(tick) { mutableStateOf(settings.bubbleSizeDp.toFloat()) }
     var collapse by remember(tick) { mutableStateOf(settings.autoCollapseSeconds.toFloat()) }
     var endpoints by remember(tick) { mutableStateOf(settings.endpoints()) }
@@ -187,6 +189,38 @@ private fun SettingsScreen(
                             theme = AppThemeMode.SMOKED_GLASS
                             settings.theme = theme
                             onChanged()
+                        }
+                        ThemeChoice("Clean Liquid", theme == AppThemeMode.CLEAN_LIQUID, Modifier.weight(1f)) {
+                            theme = AppThemeMode.CLEAN_LIQUID
+                            settings.theme = theme
+                            onChanged()
+                        }
+                    }
+
+                    if (theme == AppThemeMode.CLEAN_LIQUID) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "Liquid preset",
+                            fontSize = 10.sp,
+                            color = Color(0xFF98A2B3)
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ThemeChoice("Hydro Drop", liquidPreset == LiquidPreset.HYDRO, Modifier.weight(1f)) {
+                                liquidPreset = LiquidPreset.HYDRO
+                                settings.liquidPreset = liquidPreset
+                                onChanged()
+                            }
+                            ThemeChoice("Prism Lens", liquidPreset == LiquidPreset.PRISM, Modifier.weight(1f)) {
+                                liquidPreset = LiquidPreset.PRISM
+                                settings.liquidPreset = liquidPreset
+                                onChanged()
+                            }
+                            ThemeChoice("Velvet", liquidPreset == LiquidPreset.VELVET, Modifier.weight(1f)) {
+                                liquidPreset = LiquidPreset.VELVET
+                                settings.liquidPreset = liquidPreset
+                                onChanged()
+                            }
                         }
                     }
 

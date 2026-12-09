@@ -29,6 +29,7 @@ import androidx.dynamicanimation.animation.SpringForce
 import com.aurabar.android.AuraBarApp
 import com.aurabar.android.MainActivity
 import com.aurabar.android.R
+import com.aurabar.android.data.AppThemeMode
 import com.aurabar.android.data.SettingsRepository
 import com.aurabar.android.media.MediaWatcher
 import com.aurabar.android.overlay.BubblePanelView
@@ -157,6 +158,8 @@ class OverlayService : Service(), BubblePanelView.Host, BubblePanelView.OverlayH
 
         val view = NeoOrbView(this).apply {
             listener = orbListener
+            cleanGlass = app.settings.theme == AppThemeMode.CLEAN_LIQUID
+            liquidPreset = app.settings.liquidPreset
         }
 
         windowManager.addView(view, params)

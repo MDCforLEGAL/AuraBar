@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import com.aurabar.android.data.LiquidPreset
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.random.Random
@@ -32,6 +33,8 @@ class NeoOrbView(context: Context) : View(context) {
 
     var listener: Listener? = null
     var interactive: Boolean = true
+    var cleanGlass: Boolean = false
+    var liquidPreset: String = LiquidPreset.HYDRO
 
     private val handler = Handler(Looper.getMainLooper())
     private val spherePaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -220,8 +223,17 @@ class NeoOrbView(context: Context) : View(context) {
         spherePaint.shader = null
 
         rimPaint.strokeWidth = dp(1.2f)
-        rimPaint.color = if (rage) 0x66FFB4B4 else 0x557CC4FF
+                rimPaint.color = when {
+                    rage -> 0x66FFB4B4
+                    cleanGlass && liquidPreset == LiquidPreset.PRISM -> 0x77E6D7FF
+                    cleanGlass -> 0x66CFEBFF
+                    else -> 0x557CC4FF
+                }
         canvas.drawCircle(cx, cy, radius - dp(0.6f), rimPaint)
+
+        if (!rage && cleanGlass) {
+            drawCleanOptics(canvas, cx, cy, radius)
+        }
 
         val glowColor = if (rage) 0x88FF3B3B.toInt() else 0x667CC4FF
         glowPaint.color = glowColor
@@ -236,6 +248,60 @@ class NeoOrbView(context: Context) : View(context) {
         }
 
         canvas.restore()
+    }
+
+    private fun drawCleanOptics(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        when (liquidPreset) {
+            LiquidPreset.PRISM -> {
+                // 1px chromatic rim: warm on one side, cool on the other.
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = dp(1.2f)
+                paint.color = 0x55FF7EA8
+                canvas.drawCircle(cx - dp(0.8f), cy, radius + dp(0.6f), paint)
+                paint.color = 0x5595E5FF
+                canvas.drawCircle(cx + dp(0.8f), cy, radius + dp(1.2f), paint)
+                paint.color = 0x99FFFFFF.toInt()
+                canvas.drawCircle(cx, cy, radius - dp(0.6f), paint)
+            }
+
+            LiquidPreset.VELVET -> {
+                // Satin frost: a soft white veil over the upper hemisphere.
+                paint.shader = RadialGradient(
+                    cx - radius * 0.32f,
+                    cy - radius * 0.5f,
+                    radius * 1.1f,
+                    intArrayOf(0x44FFFFFF, 0x14FFFFFF, 0x00FFFFFF),
+                    floatArrayOf(0f, 0.55f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(cx, cy, radius, paint)
+                paint.shader = null
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = dp(1f)
+                paint.color = 0x66E8F1FF
+                canvas.drawCircle(cx, cy, radius - dp(1f), paint)
+            }
+
+            else -> {
+                // Hydro Drop: clear water bead with a crisp crown highlight.
+                paint.shader = RadialGradient(
+                    cx - radius * 0.42f,
+                    cy - radius * 0.5f,
+                    radius * 0.9f,
+                    intArrayOf(0x99FFFFFF.toInt(), 0x22FFFFFF, 0x00FFFFFF),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(cx, cy, radius, paint)
+                paint.shader = null
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = dp(1f)
+                paint.color = 0x88D6EEFF.toInt()
+                canvas.drawCircle(cx, cy, radius - dp(1f), paint)
+            }
+        }
     }
 
     private fun drawEyes(canvas: Canvas, cx: Float, cy: Float, radius: Float) {

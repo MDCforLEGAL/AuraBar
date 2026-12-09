@@ -28,6 +28,7 @@ import com.aurabar.android.ai.AiClient
 import com.aurabar.android.data.AppThemeMode
 import com.aurabar.android.data.ChatMessage
 import com.aurabar.android.data.ChatSession
+import com.aurabar.android.data.LiquidPreset
 import com.aurabar.android.data.ShelfItem
 import com.aurabar.android.media.MediaWatcher
 import java.io.File
@@ -51,6 +52,8 @@ class BubblePanelView(
     private val aiClient = AiClient()
     private val theme = app.settings.theme
     private val pure: Boolean get() = theme == AppThemeMode.PURE_OLED
+    private val clean: Boolean get() = theme == AppThemeMode.CLEAN_LIQUID
+    private val liquidPreset: String get() = LiquidPreset.normalized(app.settings.liquidPreset)
 
     private val ink = if (pure) 0xFFF4F6FA.toInt() else 0xFFF4F6FA.toInt()
     private val muted = 0xFF98A2B3.toInt()
@@ -91,7 +94,7 @@ class BubblePanelView(
 
     init {
         orientation = VERTICAL
-        setBackgroundDrawable(round(if (pure) 0xFF050505.toInt() else 0xF20B0E13.toInt(), 22f, line))
+        setBackgroundDrawable(panelBackground())
         elevation = dp(18f).toFloat()
         setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
         isClickable = true
@@ -177,6 +180,7 @@ class BubblePanelView(
         }
 
         headerNeo.interactive = false
+        applyOptics(headerNeo)
         headerNeo.layoutParams = LayoutParams(dp(30f), dp(30f))
         row.addView(headerNeo)
 
@@ -767,6 +771,7 @@ class BubblePanelView(
 
         val orb = NeoOrbView(context).apply {
             interactive = false
+            applyOptics(this)
             layoutParams = LinearLayout.LayoutParams(dp(52f), dp(52f))
         }
         mediaPage.addView(orb)
@@ -847,6 +852,10 @@ class BubblePanelView(
             setTextColor(color)
             this.gravity = gravity
             setLineSpacing(dp(1.5f).toFloat(), 1f)
+
+            if (clean) {
+                setShadowLayer(dp(1.6f).toFloat(), 0f, dp(1f).toFloat(), 0x99000000.toInt())
+            }
         }
     }
 
@@ -901,6 +910,28 @@ class BubblePanelView(
             if (pure) setTextColor(0xFF07101C.toInt())
             isClickable = true
             setOnClickListener { action() }
+        }
+    }
+
+    private fun applyOptics(orb: NeoOrbView) {
+        orb.cleanGlass = clean
+        orb.liquidPreset = liquidPreset
+    }
+
+    private fun panelBackground(): GradientDrawable {
+        if (!clean) {
+            return round(if (pure) 0xFF050505.toInt() else 0xF20B0E13.toInt(), 22f, line)
+        }
+
+        val (top, bottom, rim) = when (liquidPreset) {
+            LiquidPreset.PRISM -> Triple(0xF20C1220.toInt(), 0xF4070B14.toInt(), 0x88D8E8FF.toInt())
+            LiquidPreset.VELVET -> Triple(0xF2181E29.toInt(), 0xF4090C12.toInt(), 0x66E4ECF8)
+            else -> Triple(0xE60E2236.toInt(), 0xF4050A12.toInt(), 0x77CFEBFF)
+        }
+
+        return GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, bottom)).apply {
+            cornerRadius = dp(22f).toFloat()
+            setStroke(dp(1f).coerceAtLeast(1), rim)
         }
     }
 

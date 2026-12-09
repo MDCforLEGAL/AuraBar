@@ -13,6 +13,10 @@ class SettingsRepository(context: Context) {
         get() = prefs.getString(KEY_THEME, AppThemeMode.PURE_OLED) ?: AppThemeMode.PURE_OLED
         set(value) = prefs.edit().putString(KEY_THEME, value).apply()
 
+    var liquidPreset: String
+        get() = LiquidPreset.normalized(prefs.getString(KEY_LIQUID_PRESET, LiquidPreset.HYDRO))
+        set(value) = prefs.edit().putString(KEY_LIQUID_PRESET, LiquidPreset.normalized(value)).apply()
+
     var bubbleSizeDp: Int
         get() = prefs.getInt(KEY_BUBBLE_SIZE, DEFAULT_BUBBLE_SIZE).coerceIn(MIN_BUBBLE_SIZE, MAX_BUBBLE_SIZE)
         set(value) = prefs.edit().putInt(KEY_BUBBLE_SIZE, value.coerceIn(MIN_BUBBLE_SIZE, MAX_BUBBLE_SIZE)).apply()
@@ -159,6 +163,7 @@ class SettingsRepository(context: Context) {
     companion object {
         private const val PREFS = "aurabar_settings"
         private const val KEY_THEME = "theme"
+        private const val KEY_LIQUID_PRESET = "liquid_preset"
         private const val KEY_BUBBLE_SIZE = "bubble_size"
         private const val KEY_COLLAPSE = "auto_collapse"
         private const val KEY_BUBBLE_Y = "bubble_y"
