@@ -1003,14 +1003,18 @@ function applyAppearance(appearance) {
   const accent = ACCENTS[appearance.accent] || ACCENTS.cyber;
   const light = appearance.glass === 'light';
   const pure = appearance.glass === 'pureoled';
+  const clean = appearance.glass === 'cleanliquid';
+  const liquidPreset = appearance.liquidPreset || 'hydro';
 
   document.documentElement.style.setProperty('--accent', accent);
   document.documentElement.style.setProperty('--accent-soft', hexToRgba(accent, 0.26));
 
   el.body.classList.toggle('light', light);
   el.body.classList.toggle('pure-oled', pure);
+  el.body.classList.toggle('clean-liquid', clean);
+  el.body.dataset.liquid = liquidPreset;
 
-  el.bodyPath.setAttribute('fill', pure ? '#000000' : light ? 'url(#nb-body-light)' : 'url(#nb-body-dark)');
+  el.bodyPath.setAttribute('fill', pure ? '#000000' : clean ? '#0B1520' : light ? 'url(#nb-body-light)' : 'url(#nb-body-dark)');
   if (pure) {
     el.bodyPath.setAttribute('stroke', '#18181B');
     el.bodyPath.setAttribute('stroke-width', '1');
@@ -1018,7 +1022,7 @@ function applyAppearance(appearance) {
     el.bodyPath.removeAttribute('stroke');
     el.bodyPath.removeAttribute('stroke-width');
   }
-  el.bodyPath.setAttribute('opacity', pure ? '1' : String(0.62 + (appearance.opacity ?? 0.92) * 0.38));
+  el.bodyPath.setAttribute('opacity', pure ? '1' : clean ? '0.96' : String(0.62 + (appearance.opacity ?? 0.92) * 0.38));
   el.crown.setAttribute('fill', light ? 'url(#nb-crown-light)' : 'url(#nb-crown-dark)');
   el.bevel.setAttribute('stroke', light ? 'url(#nb-specular-light)' : 'url(#nb-specular-dark)');
 
@@ -1057,7 +1061,7 @@ function applyAppearance(appearance) {
     button.classList.toggle('active', button.dataset.accent === appearance.accent);
   }
 
-  el.glassBtn.textContent = light ? 'Light glass' : 'OLED black glass';
+  el.glassBtn.textContent = light ? 'Light glass' : pure ? 'Pure OLED' : clean ? 'Clean liquid' : 'OLED black glass';
   el.foleyBtn.textContent = appearance.foley ? 'Foley on' : 'Foley off';
   el.foleyBtn.classList.toggle('on', appearance.foley);
   el.clipBtn.textContent = S.clipboardEnabled ? 'Clipboard on' : 'Clipboard off';
@@ -1076,6 +1080,13 @@ function applyAppearance(appearance) {
   if (!expanded && idleKey !== lastIdleKey) {
     lastIdleKey = idleKey;
     sendResize();
+  }
+
+  if (window.AuraBarCleanGlass) {
+    window.AuraBarCleanGlass.apply({
+      glass: appearance.glass,
+      preset: liquidPreset,
+    });
   }
 }
 
@@ -2253,9 +2264,17 @@ document.addEventListener('click', (event) => {
       patchAppearance({ accent: target.dataset.accent });
       break;
 
-    case 'glass':
-      patchAppearance({ glass: S.appearance.glass === 'light' ? 'dark' : 'light' });
+    case 'glass': {
+      const cycle = ['dark', 'light', 'prism', 'hydro', 'velvet'];
+      const current = S.appearance.glass === 'cleanliquid' ? S.appearance.liquidPreset || 'hydro' : S.appearance.glass;
+      const next = cycle[(cycle.indexOf(current) + 1) % cycle.length];
+      const clean = next === 'hydro' || next === 'prism' || next === 'velvet';
+      patchAppearance({
+        glass: clean ? 'cleanliquid' : next,
+        liquidPreset: clean ? next : S.appearance.liquidPreset,
+      });
       break;
+    }
 
     case 'toggle-foley':
       patchAppearance({ foley: !S.appearance.foley });

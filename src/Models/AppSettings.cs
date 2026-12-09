@@ -39,6 +39,22 @@ public static class GlassModes
 
     /// <summary>100% flat #000000 shell: no blur, no translucency, no specular pass.</summary>
     public const string PureOled = "pureoled";
+
+    /// <summary>Clean Liquid Glass: refractive optical depth with a selectable sub-preset.</summary>
+    public const string CleanLiquid = "cleanliquid";
+}
+
+/// <summary>Optical sub-presets for Clean Liquid Glass.</summary>
+public static class LiquidPresets
+{
+    /// <summary>Crystal-clear water droplet with clean inner lensing.</summary>
+    public const string Hydro = "hydro";
+
+    /// <summary>Chromatic dispersion on a 1px outer specular rim.</summary>
+    public const string Prism = "prism";
+
+    /// <summary>Soft frosted micro-diffusion with satin reflections.</summary>
+    public const string Velvet = "velvet";
 }
 
 /// <summary>Mascot personality keys persisted in config.json.</summary>
@@ -141,8 +157,12 @@ public sealed class AppSettings
 
     public bool ClipboardHistoryEnabled { get; set; } = true;
 
-    /// <summary>Smoked obsidian glass (<c>dark</c>), solar quartz (<c>light</c>) or flat OLED (<c>pureoled</c>).</summary>
+    /// <summary>Smoked obsidian glass (<c>dark</c>), solar quartz (<c>light</c>), flat OLED
+    /// (<c>pureoled</c>) or Clean Liquid Glass (<c>cleanliquid</c>).</summary>
     public string GlassMode { get; set; } = GlassModes.Dark;
+
+    /// <summary>Clean Liquid Glass optical preset: <c>hydro</c>, <c>prism</c> or <c>velvet</c>.</summary>
+    public string LiquidPreset { get; set; } = LiquidPresets.Hydro;
 
     /// <summary>Whether the web UI may play its procedural Web Audio foley ticks.</summary>
     public bool FoleyEnabled { get; set; } = true;

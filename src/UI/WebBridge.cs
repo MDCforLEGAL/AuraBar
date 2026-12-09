@@ -682,7 +682,19 @@ public sealed class WebBridge : IDisposable
             {
                 GlassModes.Light => GlassModes.Light,
                 GlassModes.PureOled => GlassModes.PureOled,
+                GlassModes.CleanLiquid => GlassModes.CleanLiquid,
                 _ => GlassModes.Dark
+            };
+        }
+
+        var liquidPreset = ReadString(payload, "liquidPreset");
+        if (!string.IsNullOrWhiteSpace(liquidPreset))
+        {
+            _viewModel.LiquidPreset = liquidPreset.Trim().ToLowerInvariant() switch
+            {
+                LiquidPresets.Prism => LiquidPresets.Prism,
+                LiquidPresets.Velvet => LiquidPresets.Velvet,
+                _ => LiquidPresets.Hydro
             };
         }
 
@@ -932,6 +944,7 @@ public sealed class WebBridge : IDisposable
                 mascot = _viewModel.MascotEnabled,
                 personality = _viewModel.MascotPersonality,
                 glass = _viewModel.GlassMode,
+                liquidPreset = _viewModel.LiquidPreset,
                 foley = _viewModel.FoleyEnabled
             },
             update = new

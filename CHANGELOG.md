@@ -8,6 +8,33 @@ Every entry is written in the order the release workflow expects:
 A **patch release** (`x.y.z` where `z > 0`) may only contain `### Fixed` entries. Anything that adds
 or changes behaviour bumps the minor version and is published as a **feature release**.
 
+## [1.5.0] - 2026-12-09
+
+Clean Liquid Glass arrives on the notch: a real refraction layer with three optical presets
+ported from the Themes study, wired through Settings and the WebView2 bridge, that sleeps
+completely when the bar is idle.
+
+### Added
+
+- **Clean Liquid Glass** shell material with **Hydro Drop**, **Prism Lens** and **Velvet Crystal**
+  presets. Hydro Drop uses a clear water lens with almost no tint, Prism Lens adds a one-pixel
+  chromatic rim, and Velvet Crystal layers satin frost over smooth specular reflections.
+- `wwwroot/themes/clean-liquid-glass.js` and `.css`: a WebGL refraction layer built from the
+  Themes branch optical study with rounded-rect SDF lensing, chromatic dispersion, bevel normals,
+  caustics and a specular crown, plus a CSS fallback when WebGL is unavailable.
+- Settings → Appearance now exposes the new material and its three presets; the choice is stored
+  in `config.json` and pushed through the WebView2 bridge like every other appearance value.
+- The notch glass-cycle button now rotates through smoked, light, Pure OLED and the three liquid
+  presets.
+
+### Changed
+
+- The Clean Liquid Glass render loop stops completely after the last pointer or Neo interaction
+  settles, so an idle notch uses no GPU. It wakes at 60 fps only for hover, drag, expansion and
+  mascot movement.
+- Neo and all labels stay above the optics canvas with adaptive text shadows, so the blue orb and
+  text remain razor-sharp over the moving refraction.
+
 ## [1.4.0] - 2026-12-09
 
 A rescue release for the 1.3 upgrade: AuraBar now appears at once, cannot collapse to an

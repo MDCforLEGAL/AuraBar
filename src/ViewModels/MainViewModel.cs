@@ -148,6 +148,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private string _glassMode = GlassModes.Dark;
 
     [ObservableProperty]
+    private string _liquidPreset = LiquidPresets.Hydro;
+
+    [ObservableProperty]
     private bool _foleyEnabled = true;
 
     // ---- Media tools ------------------------------------------------------
@@ -244,6 +247,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         CheckForUpdatesOnStartup = settings.CheckForUpdatesOnStartup;
         BackgroundOpacity = settings.BackgroundOpacity;
         GlassMode = settings.GlassMode;
+        LiquidPreset = settings.LiquidPreset;
         FoleyEnabled = settings.FoleyEnabled;
         AutoHoverExpand = settings.AutoHoverExpand;
         AutoCollapseSeconds = settings.AutoCollapseSeconds;
@@ -1019,7 +1023,25 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             GlassModes.Light => "Light quartz glass",
             GlassModes.PureOled => "Pure OLED — no glass",
+            GlassModes.CleanLiquid => "Clean Liquid Glass",
             _ => "Dark smoked glass"
+        };
+    }
+
+    partial void OnLiquidPresetChanged(string value)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        _settingsService.Current.LiquidPreset = value;
+        Persist();
+        StatusMessage = value switch
+        {
+            LiquidPresets.Prism => "Prism Lens — chromatic rim",
+            LiquidPresets.Velvet => "Velvet Crystal — satin frost",
+            _ => "Hydro Drop — clear water lens"
         };
     }
 

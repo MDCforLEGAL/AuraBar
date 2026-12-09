@@ -39,6 +39,7 @@ public partial class SettingsWindow : Window
         var settings = _settingsService.Current;
 
         SelectByTag(ThemeBox, settings.GlassMode);
+        SelectByTag(LiquidPresetBox, settings.LiquidPreset);
         SelectByTag(ShapeBox, settings.NotchShape);
         SelectByTag(SizeBox, settings.NotchSize);
         SelectByTag(PersonalityBox, settings.MascotPersonality);
@@ -121,6 +122,17 @@ public partial class SettingsWindow : Window
         }
 
         _viewModel.SelectedTheme = tag;
+        _viewModel.SaveSettingsCommand.Execute(null);
+    }
+
+    private void OnLiquidPresetChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || LiquidPresetBox.SelectedItem is not ComboBoxItem { Tag: string tag })
+        {
+            return;
+        }
+
+        _viewModel.LiquidPreset = tag;
         _viewModel.SaveSettingsCommand.Execute(null);
     }
 

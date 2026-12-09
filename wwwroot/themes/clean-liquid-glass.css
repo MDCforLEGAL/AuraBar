@@ -1,0 +1,93 @@
+/* Clean Liquid Glass — optics layer for the AuraBar notch.
+   The WebGL canvas draws refraction above the SVG shell but below all text and controls,
+   so Neo keeps a razor-sharp silhouette against the moving light. */
+
+.clg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  mix-blend-mode: screen;
+  opacity: 0.94;
+}
+
+body.clean-liquid #bodyPath {
+  fill: rgba(9, 17, 27, 0.74);
+  stroke: rgba(186, 222, 255, 0.34);
+  stroke-width: 1;
+}
+
+body.clean-liquid #idleTitle,
+body.clean-liquid #idleSub,
+body.clean-liquid #pillTitle,
+body.clean-liquid #pillSub,
+body.clean-liquid .pane,
+body.clean-liquid .pane * {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+body.clean-liquid #idleSub,
+body.clean-liquid .sat-label {
+  color: rgba(222, 238, 255, 0.72);
+  fill: rgba(222, 238, 255, 0.72);
+}
+
+body.clean-liquid .neo-caption,
+body.clean-liquid .tiny {
+  color: rgba(214, 232, 250, 0.68);
+}
+
+body.clean-liquid #crown {
+  opacity: 0.7;
+}
+
+/* Hydro Drop: clear water with a cool inner lens and almost no tint. */
+body.clean-liquid[data-liquid="hydro"] #bodyPath {
+  fill: rgba(10, 24, 40, 0.6);
+  stroke: rgba(206, 235, 255, 0.42);
+}
+
+body.clean-liquid[data-liquid="hydro"] .clg-canvas {
+  opacity: 0.82;
+}
+
+/* Prism Lens: a one-pixel chromatic rim above a very clean interior. */
+body.clean-liquid[data-liquid="prism"] #bodyPath {
+  fill: rgba(11, 16, 30, 0.7);
+  stroke: rgba(196, 224, 255, 0.5);
+}
+
+body.clean-liquid[data-liquid="prism"] #stage {
+  filter: drop-shadow(0 0 7px rgba(124, 196, 255, 0.16));
+}
+
+body.clean-liquid[data-liquid="prism"] .clg-canvas {
+  opacity: 0.96;
+}
+
+/* Velvet Crystal: satin frost, softer rim and warmer diffusion. */
+body.clean-liquid[data-liquid="velvet"] #bodyPath {
+  fill: rgba(18, 23, 33, 0.82);
+  stroke: rgba(224, 234, 248, 0.36);
+}
+
+body.clean-liquid[data-liquid="velvet"] .clg-canvas {
+  opacity: 0.7;
+  filter: blur(0.4px) saturate(112%);
+}
+
+body.clean-liquid[data-liquid="velvet"] #idleTitle,
+body.clean-liquid[data-liquid="velvet"] #pillTitle {
+  letter-spacing: 0.004em;
+}
+
+/* Fallback when WebGL is unavailable: CSS glass with clean edge lensing. */
+body.clean-liquid.clg-fallback #bodyPath {
+  fill: rgba(12, 22, 34, 0.78);
+}
+
+body.clean-liquid.clg-fallback #stage {
+  filter: drop-shadow(0 0 1px rgba(200, 232, 255, 0.5));
+}

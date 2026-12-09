@@ -18,7 +18,7 @@
     <Product>AuraBar</Product>
     <AssemblyTitle>AuraBar</AssemblyTitle>
     <Description>Ultra-lightweight AI-powered dynamic island for Windows 10/11.</Description>
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
     <Copyright>MIT Licensed</Copyright>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ServerGarbageCollection>false</ServerGarbageCollection>
@@ -60,6 +60,8 @@
     <EmbeddedResource Include="wwwroot\index.html" LogicalName="web/index.html" />
     <EmbeddedResource Include="wwwroot\css\notch.css" LogicalName="web/css/notch.css" />
     <EmbeddedResource Include="wwwroot\js\*.js" LogicalName="web/js/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="wwwroot\themes\*.js" LogicalName="web/themes/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="wwwroot\themes\*.css" LogicalName="web/themes/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

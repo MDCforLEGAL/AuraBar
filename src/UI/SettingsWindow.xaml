@@ -262,13 +262,21 @@
                         <StackPanel x:Name="PageAppearance" Visibility="Collapsed">
                             <TextBlock Text="Appearance &amp; Themes" Style="{StaticResource SectionTitle}" />
                             <TextBlock Style="{StaticResource Hint}"
-                                       Text="Pick the shell material and accent. Pure OLED draws no glass at all." />
+                                       Text="Pick the shell material and accent. Pure OLED draws no glass at all; Clean Liquid Glass adds real-time refraction." />
 
                             <TextBlock Text="Theme" Style="{StaticResource FieldLabel}" />
                             <ComboBox x:Name="ThemeBox" SelectionChanged="OnThemeChanged">
                                 <ComboBoxItem Content="Smoked Optical Glass" Tag="dark" />
                                 <ComboBoxItem Content="Solar Quartz Glass" Tag="light" />
                                 <ComboBoxItem Content="Pure OLED (No Glass)" Tag="pureoled" />
+                                <ComboBoxItem Content="Clean Liquid Glass" Tag="cleanliquid" />
+                            </ComboBox>
+
+                            <TextBlock Text="Clean Liquid preset" Style="{StaticResource FieldLabel}" />
+                            <ComboBox x:Name="LiquidPresetBox" SelectionChanged="OnLiquidPresetChanged">
+                                <ComboBoxItem Content="Hydro Drop — clear water lens" Tag="hydro" />
+                                <ComboBoxItem Content="Prism Lens — 1px chromatic rim" Tag="prism" />
+                                <ComboBoxItem Content="Velvet Crystal — satin frost" Tag="velvet" />
                             </ComboBox>
 
                             <TextBlock Text="Accent" Style="{StaticResource FieldLabel}" />
